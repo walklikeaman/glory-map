@@ -108,6 +108,8 @@ test("the check sends the image inline and reads the verdict", async () => {
   assert.equal(sent.init.headers["x-api-key"], "k");
   assert.equal(sent.body.messages[0].content[0].source.data, "/9g=");
   assert.equal(sent.body.max_tokens, 120);
+  // Without this the model's own thinking used up the 120 tokens and no verdict came (29.11).
+  assert.deepEqual(sent.body.thinking, { type: "disabled" });
   await assert.rejects(moderateShot({ bytes: new Uint8Array(), apiKey: "" }), /ANTHROPIC_API_KEY/);
   await assert.rejects(moderateShot({ bytes: new Uint8Array(), apiKey: "k", fetchImpl: async () => ({ ok: false, status: 429 }) }), /429/);
 });

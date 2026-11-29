@@ -77,6 +77,17 @@ export function defaultShotsStore(env = process.env) {
       if (error) throw new Error(`shot read failed: ${error.message}`);
       return data ?? null;
     },
+    // The row a report acts on: approved only, so a report cannot reach a held shot.
+    async getShotForReport(id) {
+      const { data, error } = await service
+        .from("place_shots")
+        .select("id, user_id, status, storage_path")
+        .eq("id", id)
+        .eq("status", "approved")
+        .maybeSingle();
+      if (error) throw new Error(`shot read failed: ${error.message}`);
+      return data ?? null;
+    },
     async signUrls(paths) {
       if (!paths.length) return {};
       const { data, error } = await service.storage.from(SHOTS_BUCKET).createSignedUrls(paths, SIGNED_URL_SECONDS);
