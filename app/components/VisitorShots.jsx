@@ -1,10 +1,11 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Camera, Clapperboard, Share2 } from "lucide-react";
+import { Camera, Clapperboard, Flag, Share2 } from "lucide-react";
 
 import { getSupabaseBrowserClient } from "../lib/supabase-browser.mjs";
 import { shotPath } from "../lib/shot-page.mjs";
+import { REPORT_REASONS } from "../lib/shot-report.mjs";
 import { SHOT_MAX_BYTES, SHOT_MIME, SHOTS_BUCKET, fitWithin, shotPathFor, shotStatusLabel } from "../lib/place-shots.mjs";
 
 async function accessToken() {
@@ -95,12 +96,67 @@ async function shareShotLink(shot) {
   }
 }
 
+// "Report" (#61): the server hides the shot at once and decides the rest
+// (shot-report.mjs). Returns { outcome, message }.
+export async function reportShot(id, reason) {
+  const token = await accessToken();
+  if (!token) return { outcome: "error", message: "Sign in to report a shot." };
+  try {
+    const response = await fetch("/api/shots/report", {
+      method: "POST",
+      headers: { "content-type": "application/json", authorization: `Bearer ${token}` },
+      body: JSON.stringify({ id, reason }),
+    });
+    const payload = await response.json().catch(() => ({}));
+    if (payload?.outcome) return { outcome: payload.outcome, message: payload.message };
+    return { outcome: "error", message: payload?.error ?? "Could not send the report." };
+  } catch {
+    return { outcome: "error", message: "Could not send the report." };
+  }
+}
+
+function ReportForm({ shot, signedIn, onDone, onCancel }) {
+  const [reason, setReason] = useState("");
+  const [sending, setSending] = useState(false);
+  if (!signedIn) {
+    return <span className="visitor-shot-status" role="status">Sign in to report a shot.</span>;
+  }
+  return (
+    <form
+      className="visitor-shot-report"
+      onSubmit={async (event) => {
+        event.preventDefault();
+        if (!reason) return;
+        setSending(true);
+        onDone(await reportShot(shot.id, reason));
+      }}
+    >
+      <fieldset>
+        <legend>What&rsquo;s wrong with this shot?</legend>
+        {Object.entries(REPORT_REASONS).map(([key, entry]) => (
+          <label key={key}>
+            <input type="radio" name={`report-${shot.id}`} value={key} checked={reason === key} onChange={() => setReason(key)} />
+            {entry.label}
+          </label>
+        ))}
+      </fieldset>
+      <div className="visitor-shot-report-actions">
+        <button type="submit" className="visitor-shot-recreate" disabled={!reason || sending}>Send report</button>
+        <button type="button" className="visitor-shot-recreate" onClick={onCancel}>Cancel</button>
+      </div>
+    </form>
+  );
+}
+
 // The strip of visitors' shots on a place card. Each one can be recreated in turn.
 // It renders nothing at all when shots are not configured, so a deployment without the
 // table looks exactly as it did.
 export function VisitorShots({ placeKey, signedIn, refreshKey = 0, onRecreate, onAdd }) {
   const [state, setState] = useState({ placeKey: null, shots: [], available: false });
   const [shareNote, setShareNote] = useState({ id: null, text: null });
+  const [reporting, setReporting] = useState(null);
+  // A reported shot leaves the strip unless the second look put it back.
+  const [hidden, setHidden] = useState(() => new Set());
 
   useEffect(() => {
     if (!placeKey) return undefined;
@@ -126,22 +182,26 @@ export function VisitorShots({ placeKey, signedIn, refreshKey = 0, onRecreate, o
   }, [placeKey, signedIn, refreshKey]);
 
   if (state.placeKey !== placeKey || !state.available) return null;
+  const shown = state.shots.filter((shot) => !hidden.has(shot.id));
 
   return (
     <section className="visitor-shots" aria-label="Visitors' shots of this place">
       <div className="visitor-shots-heading">
         <strong>Visitors&rsquo; shots</strong>
-        {state.shots.length > 0 && <span>{state.shots.length}</span>}
+        {shown.length > 0 && <span>{shown.length}</span>}
         <button className="ghost-button visitor-shots-add" onClick={onAdd} type="button">
           <Camera size={15} aria-hidden="true" />
           Add your shot
         </button>
       </div>
-      {state.shots.length === 0 ? (
+      {shareNote.id === "report" && shareNote.text && (
+        <p className="visitor-shots-empty" role="status">{shareNote.text}</p>
+      )}
+      {shown.length === 0 ? (
         <p className="visitor-shots-empty">No shots yet. Be the first to share how it looks today.</p>
       ) : (
         <div className="visitor-shots-list">
-          {state.shots.map((shot) => (
+          {shown.map((shot) => (
             <figure key={shot.id}>
               <img src={shot.url} alt={shot.caption ?? "A visitor's photo of this place"} loading="lazy" />
               <figcaption>
@@ -160,6 +220,30 @@ export function VisitorShots({ placeKey, signedIn, refreshKey = 0, onRecreate, o
                     <Share2 size={14} aria-hidden="true" />
                     Share
                   </button>
+                )}
+                {shot.status === "approved" && !shot.mine && reporting !== shot.id && (
+                  <button
+                    className="visitor-shot-recreate visitor-shot-report-button"
+                    onClick={() => { setReporting(shot.id); setShareNote({ id: null, text: null }); }}
+                    type="button"
+                  >
+                    <Flag size={14} aria-hidden="true" />
+                    Report
+                  </button>
+                )}
+                {reporting === shot.id && (
+                  <ReportForm
+                    shot={shot}
+                    signedIn={signedIn}
+                    onCancel={() => setReporting(null)}
+                    onDone={(result) => {
+                      setReporting(null);
+                      if (result.outcome === "held" || result.outcome === "removed") {
+                        setHidden((current) => new Set(current).add(shot.id));
+                      }
+                      setShareNote({ id: result.outcome === "held" || result.outcome === "removed" ? "report" : shot.id, text: result.message });
+                    }}
+                  />
                 )}
                 {shareNote.id === shot.id && shareNote.text && (
                   <span className="visitor-shot-status" role="status">{shareNote.text}</span>

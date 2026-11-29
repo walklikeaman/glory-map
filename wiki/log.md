@@ -16,6 +16,17 @@ Tip: `grep "^## \[" log.md | head -20` shows recent activity.
 
 ---
 
+## [2026-11-29] update | "Report this shot", and the shot check that never answered (#61)
+**Object**: `app/lib/shot-report.mjs`, `POST /api/shots/report`, `VisitorShots.jsx`, `app/lib/shot-moderation.mjs`.
+**Scenario**: feature (#61)
+**Outcome**: ✅ success
+**What happened**: other people's approved shots on a place card have "Report" with four fixed reasons. Signed-in only, 5 reports a day per account (in memory). Every report sets the shot back to `pending` ("Held after a report: …"), which only its owner sees, so it leaves the map at once. "Offensive" and "Not this place / spam" then get a second AI look, with our fixed label added to the prompt: approve puts it back, reject deletes the file, unsure keeps it hidden. "My photo" (copyright) and "shows me" (privacy) are not re-checked and stay hidden. The reporter is never told what the model thought. An unknown or already hidden id gets the same answer as a held one.
+
+Gotcha worth keeping: **the shot check had never worked with the default model.** A live call on 29.11 showed `claude-haiku-5-5` spending all 120 `max_tokens` on thinking and stopping with no text, so `parseModerationVerdict` read "unsure" and every new shot would have stayed hidden. Production had 0 shots, so nobody was hit. `thinking: {type: "disabled"}` fixes it: the same call answers in ~65 tokens. Any Claude call with a small `max_tokens` needs thinking off or a bigger budget.
+
+Decision worth keeping: **hide first, decide after.** A wrong takedown costs a photo for a while; a wrong refusal leaves somebody's face or photo up. No table was needed: the status column already says "hidden".
+**Updated**: `app/api/shots/route.js` (`getShotForReport`), `app/globals.css`, `test/shot-report.test.mjs`, `test/place-shots.test.mjs`, `docs/media/shot-report/`. Paid AI: 4 Haiku calls, about $0.01.
+
 ## [2026-11-28] update | The guide says only what our record says (#69)
 **Object**: `app/lib/narration-check.mjs`, `/api/tour`, `VoiceGuide.jsx`, the scripted guide in `timed-tour.mjs`.
 **Scenario**: feature (#69)

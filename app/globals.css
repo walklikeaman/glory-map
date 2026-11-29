@@ -2673,6 +2673,35 @@ figcaption a {
   cursor: pointer;
 }
 
+.visitor-shot-report-button { color: var(--muted); }
+
+.visitor-shot-report fieldset {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  font-size: 0.78rem;
+}
+
+.visitor-shot-report legend {
+  margin-bottom: 4px;
+  font-weight: 800;
+}
+
+.visitor-shot-report label {
+  display: flex;
+  gap: 6px;
+  align-items: flex-start;
+  min-height: 32px;
+  line-height: 1.3;
+}
+
+.visitor-shot-report-actions {
+  display: flex;
+  gap: 14px;
+}
+
 .recreate-share {
   display: grid;
   gap: 6px;
