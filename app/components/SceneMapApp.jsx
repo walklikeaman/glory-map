@@ -828,7 +828,7 @@ function RecreateShot({ location, onClose, userId = null, onRequestSignIn, onSha
           ? ("referenceUrl" in location ? location.referenceUrl : location.backdrop)
           : null,
       });
-      setShare({ status: shot?.status === "rejected" ? "error" : "done", message: shareResultMessage(shot) });
+      setShare({ status: shot?.status === "rejected" ? "error" : "done", message: shareResultMessage(shot, { askedRecreation: hasReference }) });
       onShared?.(shot);
     } catch (error) {
       setShare({ status: "error", message: error?.message || "The shot could not be shared." });

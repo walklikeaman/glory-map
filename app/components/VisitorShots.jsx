@@ -68,7 +68,11 @@ export async function shareShot({ file, userId, placeKey, placeName, workKey, ki
   return payload.shot;
 }
 
-export function shareResultMessage(shot) {
+export function shareResultMessage(shot, { askedRecreation = false } = {}) {
+  if (shot?.status === "approved" && askedRecreation && shot.kind === "photo") {
+    return "Shared as a photo of this place. The check could not confirm it was taken from the film's spot, so it is not paired with the frame.";
+  }
+  if (shot?.status === "approved" && shot.kind === "recreation") return "Shared. The check matched it to the film's frame: then and now.";
   if (shot?.status === "approved") return "Shared. Your shot is on this place now.";
   if (shot?.status === "rejected") return `Not shared: ${shot.reason ?? "the check turned it down."}`;
   return "Saved. Only you can see it until the check is done.";
@@ -206,6 +210,9 @@ export function VisitorShots({ placeKey, signedIn, refreshKey = 0, onRecreate, o
               <img src={shot.url} alt={shot.caption ?? "A visitor's photo of this place"} loading="lazy" />
               <figcaption>
                 {shotStatusLabel(shot) && <span className="visitor-shot-status">{shotStatusLabel(shot)}</span>}
+                {shot.status === "approved" && shot.kind === "recreation" && shot.referenceUrl && (
+                  <span className="visitor-shot-match">Same view as the film</span>
+                )}
                 {shot.caption && <span>{shot.caption}</span>}
                 <button className="visitor-shot-recreate" onClick={() => onRecreate(shot)} type="button">
                   <Clapperboard size={14} aria-hidden="true" />

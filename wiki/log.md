@@ -16,6 +16,15 @@ Tip: `grep "^## \[" log.md | head -20` shows recent activity.
 
 ---
 
+## [2026-11-30] update | A recreation is "then | now" only when the AI sees the same view (#59)
+**Object**: `app/lib/shot-frame-match.mjs`, `POST /api/shots`, `VisitorShots.jsx`.
+**Scenario**: feature (#59)
+**Outcome**: ✅ success
+**What happened**: a shot shared from "Recreate this shot" used to be stored as `kind: "recreation"` with its film frame just because the visitor pressed the button, and its page and card then printed it as "then | now". Now, once the ordinary check approves the photo, a second Haiku call sees the TMDB frame (fetched on our server, w780, 3 MB cap) and the photo side by side and answers `same_view | same_place | different | unsure` with a confidence and the features it compared. Only `same_view` + `high` + named evidence keeps the shot a recreation; anything else, a failed call included, rewrites the row to `kind: "photo"`, `reference_url: null`. The photo stays on the place either way. A confirmed recreation carries "Same view as the film" on the card, and the uploader is told which way it went. No table or column: the existing `kind` says it.
+
+Gotchas worth keeping: **the Messages API refuses image URL sources from this cloud sandbox** ("Requests sent from a sandbox with restricted network access are not allowed to use URL sources"), so the frame is fetched and sent inline. And the matcher is strict on purpose: three live tries with TMDB backdrops (a crop of the same still, a promo shot, a different film) gave unsure, unsure, different, and none was confirmed. Backdrops are mostly character shots, so a real street recreation is the case that confirms; a missed match only costs the "then | now" pairing, never the photo.
+**Updated**: `app/api/shots/route.js` (`matchFrame` dependency), `app/components/SceneMapApp.jsx` (share message), `app/globals.css`, `test/shot-frame-match.test.mjs`, `docs/media/shot-match/`. Paid AI: 4 Haiku calls, about $0.01.
+
 ## [2026-11-29] update | "Report this shot", and the shot check that never answered (#61)
 **Object**: `app/lib/shot-report.mjs`, `POST /api/shots/report`, `VisitorShots.jsx`, `app/lib/shot-moderation.mjs`.
 **Scenario**: feature (#61)
