@@ -58,6 +58,9 @@ async function search(q, attempt = 0) {
     await sleep(30000 * (attempt + 1));
     return search(q, attempt + 1);
   }
+  // A 400 is about this one query (2026-11-30: one bad address ended the reelstreets run),
+  // so it counts as no result and the run goes on.
+  if (response.status === 400) return [];
   if (!response.ok) throw new Error(`nominatim ${response.status}`);
   return response.json();
 }
@@ -66,16 +69,19 @@ async function main() {
   const db = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY, {
     auth: { persistSession: false },
   });
+  // Keyset pages, and the "already refused" filter in JS: the same filter in SQL with
+  // offset pages hit the statement timeout on 2026-11-30 and the whole step was lost.
   const rows = [];
-  for (let from = 0; ; from += 1000) {
+  for (let after = null; ;) {
     let query = db.from("location_submissions")
-      .select("id, place_name, area_hint")
+      .select("id, place_name, area_hint, geocode_reason")
       .eq("source_kind", SOURCE).is("lat", null).not("area_hint", "is", null).neq("status", "rejected");
-    if (!RETRY) query = query.or(`geocode_reason.is.null,geocode_reason.not.like.${TRIED}*`);
-    const { data, error } = await query.order("id").range(from, from + 999);
+    if (after) query = query.gt("id", after);
+    const { data, error } = await query.order("id").limit(1000);
     if (error) throw new Error(error.message);
-    rows.push(...data);
+    rows.push(...data.filter((row) => RETRY || !String(row.geocode_reason ?? "").startsWith(TRIED)));
     if (data.length < 1000 || (LIMIT && rows.length >= LIMIT)) break;
+    after = data.at(-1).id;
   }
   const todo = LIMIT ? rows.slice(0, LIMIT) : rows;
   console.log(`${todo.length} ${SOURCE} rows without a point; about ${Math.ceil((todo.length * 1.5 * NOMINATIM_GAP_MS) / 60000)} min`);
