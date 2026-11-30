@@ -14,6 +14,7 @@ import { SHOTS_BUCKET, SHOTS_PER_USER_DAY, validateShotRequest, visibleShots } f
 import {
   dailyLimitFrom, dailyLimitReached, moderateShot, startOfUtcDay, statusForVerdict,
 } from "../../lib/shot-moderation.mjs";
+import { matchFrameUrl, matchPatch, matchShotToFrame } from "../../lib/shot-frame-match.mjs";
 import { shotIdFromParam, shotPageModel } from "../../lib/shot-page.mjs";
 
 export const runtime = "nodejs";
@@ -147,6 +148,9 @@ export function createShotsHandlers({
   moderate = (input) => moderateShot({
     ...input, apiKey: env.ANTHROPIC_API_KEY, model: env.SHOT_MODERATION_MODEL,
   }),
+  matchFrame = (input) => matchShotToFrame({
+    ...input, apiKey: env.ANTHROPIC_API_KEY, model: env.SHOT_MODERATION_MODEL,
+  }),
   now = () => new Date(),
   logError = (...args) => console.error(...args),
 } = {}) {
@@ -219,12 +223,27 @@ export function createShotsHandlers({
       const bytes = await store.downloadShot(value.storage_path);
       const verdict = await moderate({ bytes });
       const status = statusForVerdict(verdict.verdict);
+      // A recreation is shown as "then | now" only when a second look confirms the
+      // visitor stood where the camera stood (#59). A failed look counts as "not shown".
+      let kind = value.kind;
+      let matchPatchFields = {};
+      const frameUrl = status === "approved" && kind === "recreation" ? matchFrameUrl(value.reference_url) : null;
+      if (frameUrl) {
+        let match = null;
+        try {
+          match = await matchFrame({ bytes, frameUrl });
+        } catch (matchError) {
+          logError("Shot frame match failed", { message: matchError?.message });
+        }
+        matchPatchFields = matchPatch(match);
+        kind = matchPatchFields.kind ?? kind;
+      }
       await store.updateShot(inserted.id, {
-        status, status_reason: verdict.reason, ai_checked_at: now().toISOString(),
+        status, status_reason: verdict.reason, ai_checked_at: now().toISOString(), ...matchPatchFields,
       });
       // A rejected shot is removed from storage, not only hidden from the list (#157).
       if (status === "rejected") await store.removeObject(value.storage_path);
-      return json({ shot: { id: inserted.id, status, reason: verdict.reason } }, 201);
+      return json({ shot: { id: inserted.id, status, kind, reason: verdict.reason } }, 201);
     } catch (checkError) {
       logError("Shot check failed", { message: checkError?.message });
       return pending("Waiting for a check.");

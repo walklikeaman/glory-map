@@ -2658,6 +2658,16 @@ figcaption a {
   font-weight: 700;
 }
 
+.visitor-shot-match {
+  justify-self: start;
+  padding: 1px 6px;
+  border: 1px solid var(--gold);
+  border-radius: 999px;
+  color: var(--gold);
+  font-size: 0.68rem;
+  font-weight: 700;
+}
+
 .visitor-shot-recreate {
   justify-self: start;
   display: inline-flex;
