@@ -1,8 +1,10 @@
 // Visitors' shots of a place (#157): list what may be shown, and take a new one.
 //
-// GET  /api/shots?place=<key>   approved shots, plus the caller's own when a token is sent
-// POST /api/shots               { placeKey, workKey, storagePath, kind, referenceUrl, caption, placeName }
-//                               with Authorization: Bearer <supabase access token>
+// GET    /api/shots?place=<key>   approved shots, plus the caller's own when a token is sent
+// GET    /api/shots?mine=1        the caller's own shots, every place (#55); token required
+// POST   /api/shots               { placeKey, workKey, storagePath, kind, referenceUrl, caption, placeName }
+//                                 with Authorization: Bearer <supabase access token>
+// DELETE /api/shots?id=<uuid>     the caller takes their own shot down, row and file
 //
 // The browser uploads the file to the private `place-shots` bucket under its own folder
 // first; this route records it (under the caller's token, so RLS decides), then runs the
@@ -10,7 +12,9 @@
 
 import { createClient } from "@supabase/supabase-js";
 
-import { SHOTS_BUCKET, SHOTS_PER_USER_DAY, validateShotRequest, visibleShots } from "../../lib/place-shots.mjs";
+import {
+  OWN_SHOTS_LIMIT, SHOTS_BUCKET, SHOTS_PER_USER_DAY, ownShots, validateShotRequest, visibleShots,
+} from "../../lib/place-shots.mjs";
 import {
   dailyLimitFrom, dailyLimitReached, moderateShot, startOfUtcDay, statusForVerdict,
 } from "../../lib/shot-moderation.mjs";
@@ -66,6 +70,32 @@ export function defaultShotsStore(env = process.env) {
       const { data, error } = await query.order("created_at", { ascending: false }).limit(LIST_LIMIT);
       if (error) throw new Error(`shot list failed: ${error.message}`);
       return data ?? [];
+    },
+    async listOwnShots(userId) {
+      const { data, error } = await service
+        .from("place_shots")
+        .select("id, user_id, kind, caption, status, storage_path, place_name, created_at, ai_checked_at")
+        .eq("user_id", userId)
+        .neq("status", "rejected")
+        .order("created_at", { ascending: false })
+        .limit(OWN_SHOTS_LIMIT);
+      if (error) throw new Error(`own shot list failed: ${error.message}`);
+      return data ?? [];
+    },
+    // The row only when it belongs to `userId`, so nobody can delete another's shot.
+    async getOwnShot(id, userId) {
+      const { data, error } = await service
+        .from("place_shots")
+        .select("id, user_id, storage_path")
+        .eq("id", id)
+        .eq("user_id", userId)
+        .maybeSingle();
+      if (error) throw new Error(`shot read failed: ${error.message}`);
+      return data ?? null;
+    },
+    async deleteShot(id) {
+      const { error } = await service.from("place_shots").delete().eq("id", id);
+      if (error) throw new Error(`shot delete failed: ${error.message}`);
     },
     // One shot for its public page: approved only, so a held-back photo has no page.
     async getApprovedShot(id) {
@@ -156,7 +186,9 @@ export function createShotsHandlers({
 } = {}) {
   async function GET(request) {
     if (!store) return json({ error: "Shots are not configured" }, 503);
-    const placeKey = new URL(request.url).searchParams.get("place")?.trim();
+    const params = new URL(request.url).searchParams;
+    if (params.get("mine") === "1") return listMine(request);
+    const placeKey = params.get("place")?.trim();
     if (!placeKey) return json({ error: "place is required" }, 400);
     try {
       const token = bearer(request);
@@ -173,6 +205,52 @@ export function createShotsHandlers({
     } catch (error) {
       logError("Shots list failed", { message: error?.message });
       return json({ error: "Could not read shots" }, 502);
+    }
+  }
+
+  async function signedIn(request) {
+    const token = bearer(request);
+    if (!token) return null;
+    try { return await store.getUser(token); } catch { return null; }
+  }
+
+  async function listMine(request) {
+    const user = await signedIn(request);
+    if (!user) return json({ error: "Sign in to see your shots" }, 401);
+    try {
+      const shots = ownShots(await store.listOwnShots(user.id), user.id);
+      const urls = await store.signUrls(shots.map((shot) => shot.storagePath));
+      return json({
+        shots: shots
+          .filter((shot) => urls[shot.storagePath])
+          .map(({ storagePath, ...shot }) => ({ ...shot, url: urls[storagePath] })),
+      });
+    } catch (error) {
+      logError("Own shots list failed", { message: error?.message });
+      return json({ error: "Could not read your shots" }, 502);
+    }
+  }
+
+  // A person may take their own photo down at any time, whatever its state. The row goes
+  // first: a row without a file only fails to sign and drops out of every list, while a
+  // file without a row would stay in storage for good.
+  async function DELETE(request) {
+    if (!store) return json({ error: "Shots are not configured" }, 503);
+    const user = await signedIn(request);
+    if (!user) return json({ error: "Sign in to remove a shot" }, 401);
+    const id = shotIdFromParam(new URL(request.url).searchParams.get("id"));
+    if (!id) return json({ error: "id is required" }, 400);
+    try {
+      const shot = await store.getOwnShot(id, user.id);
+      if (!shot) return json({ error: "That shot is not yours, or it is already gone" }, 404);
+      await store.deleteShot(shot.id);
+      await store.removeObject(shot.storage_path).catch((error) => {
+        logError("Shot file removal failed", { message: error?.message });
+      });
+      return json({ removed: shot.id });
+    } catch (error) {
+      logError("Shot delete failed", { message: error?.message });
+      return json({ error: "Could not remove the shot" }, 502);
     }
   }
 
@@ -250,9 +328,10 @@ export function createShotsHandlers({
     }
   }
 
-  return { GET, POST };
+  return { GET, POST, DELETE };
 }
 
 const handlers = createShotsHandlers();
 export const GET = (request) => handlers.GET(request);
 export const POST = (request) => handlers.POST(request);
+export const DELETE = (request) => handlers.DELETE(request);

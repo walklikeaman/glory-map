@@ -1,12 +1,14 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Camera, Clapperboard, Flag, Share2 } from "lucide-react";
+import { Camera, Clapperboard, ExternalLink, Flag, Share2, Trash2 } from "lucide-react";
 
 import { getSupabaseBrowserClient } from "../lib/supabase-browser.mjs";
 import { shotPath } from "../lib/shot-page.mjs";
 import { REPORT_REASONS } from "../lib/shot-report.mjs";
-import { SHOT_MAX_BYTES, SHOT_MIME, SHOTS_BUCKET, fitWithin, shotPathFor, shotStatusLabel } from "../lib/place-shots.mjs";
+import {
+  SHOT_MAX_BYTES, SHOT_MIME, SHOTS_BUCKET, fitWithin, ownShotLabel, shotPathFor, shotStatusLabel,
+} from "../lib/place-shots.mjs";
 
 async function accessToken() {
   const supabase = getSupabaseBrowserClient();
@@ -259,6 +261,102 @@ export function VisitorShots({ placeKey, signedIn, refreshKey = 0, onRecreate, o
             </figure>
           ))}
         </div>
+      )}
+    </section>
+  );
+}
+
+// "Your shots" (#55): everything the reader shared, on every place, in their profile. Each
+// one says where it stands, opens its public page once shared, and can be taken down. The
+// delete asks twice in the row itself, never through a browser dialog.
+export function MyShots({ signedIn }) {
+  const [state, setState] = useState({ status: "idle", shots: [], message: "" });
+  const [confirming, setConfirming] = useState(null);
+
+  useEffect(() => {
+    if (!signedIn) return undefined;
+    const controller = new AbortController();
+    (async () => {
+      setState((current) => ({ ...current, status: "loading" }));
+      try {
+        const token = await accessToken();
+        if (!token) return setState({ status: "idle", shots: [], message: "" });
+        const response = await fetch("/api/shots?mine=1", {
+          headers: { authorization: `Bearer ${token}` },
+          signal: controller.signal,
+        });
+        if (response.status === 503) return setState({ status: "off", shots: [], message: "" });
+        const payload = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(payload?.error);
+        setState({ status: "ready", shots: payload.shots ?? [], message: "" });
+      } catch (error) {
+        if (error?.name === "AbortError") return;
+        setState({ status: "error", shots: [], message: "Could not load your shots." });
+      }
+    })();
+    return () => controller.abort();
+  }, [signedIn]);
+
+  async function remove(shot) {
+    setConfirming(null);
+    try {
+      const token = await accessToken();
+      const response = await fetch(`/api/shots?id=${encodeURIComponent(shot.id)}`, {
+        method: "DELETE",
+        headers: { authorization: `Bearer ${token}` },
+      });
+      if (!response.ok && response.status !== 404) throw new Error();
+      setState((current) => ({
+        ...current,
+        shots: current.shots.filter((item) => item.id !== shot.id),
+        message: "Removed. It is gone from the place and from its link.",
+      }));
+    } catch {
+      setState((current) => ({ ...current, message: "Could not remove that shot. Try again." }));
+    }
+  }
+
+  if (!signedIn || state.status === "off") return null;
+  const { shots } = state;
+  return (
+    <section className="section-block my-shots" aria-labelledby="my-shots-title">
+      <h3 id="my-shots-title">Your shots{state.status === "ready" ? ` · ${shots.length}` : ""}</h3>
+      {state.message && <p className="section-note" role="status">{state.message}</p>}
+      {state.status === "loading" && <p className="section-note">Loading your shots…</p>}
+      {state.status === "ready" && shots.length === 0 && (
+        <p className="section-note">No shots yet. Open a place and tap &ldquo;Add your shot&rdquo;, or recreate a scene.</p>
+      )}
+      {shots.length > 0 && (
+        <ul className="my-shots-list">
+          {shots.map((shot) => (
+            <li key={shot.id}>
+              <img src={shot.url} alt={shot.caption ?? `Your photo of ${shot.placeName ?? "a place"}`} loading="lazy" />
+              <div className="my-shots-text">
+                <strong>{shot.placeName ?? "A place"}</strong>
+                <span className={shot.status === "approved" ? "my-shots-status is-shared" : "my-shots-status"}>{ownShotLabel(shot)}</span>
+                <div className="my-shots-actions">
+                  {shot.status === "approved" && shotPath(shot.id) && (
+                    <a className="visitor-shot-recreate" href={shotPath(shot.id)}>
+                      <ExternalLink size={14} aria-hidden="true" />
+                      Open
+                    </a>
+                  )}
+                  {confirming === shot.id ? (
+                    <>
+                      <button type="button" className="visitor-shot-recreate my-shots-delete" onClick={() => remove(shot)}>Delete for good</button>
+                      <button type="button" className="visitor-shot-recreate" onClick={() => setConfirming(null)}>Keep</button>
+                    </>
+                  ) : (
+                    <button type="button" className="visitor-shot-recreate" onClick={() => setConfirming(shot.id)}>
+                      <Trash2 size={14} aria-hidden="true" />
+                      Delete
+                    </button>
+                  )}
+                </div>
+              </div>
+            </li>
+          ))}
+        </ul>
       )}
     </section>
   );

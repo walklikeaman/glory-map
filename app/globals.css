@@ -2658,6 +2658,63 @@ figcaption a {
   font-weight: 700;
 }
 
+.my-shots-list {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.my-shots-list li {
+  display: grid;
+  grid-template-columns: 96px 1fr;
+  gap: 10px;
+  align-items: start;
+}
+
+.my-shots-list img {
+  width: 96px;
+  height: 72px;
+  object-fit: cover;
+  border-radius: 8px;
+}
+
+.my-shots-text {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.my-shots-text strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.my-shots-status {
+  color: var(--muted);
+  font-size: 0.75rem;
+}
+
+.my-shots-status.is-shared {
+  color: var(--gold);
+}
+
+.my-shots-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+}
+
+.my-shots-actions a {
+  text-decoration: none;
+}
+
+.my-shots-actions .my-shots-delete {
+  color: #f08a7a;
+}
+
 .visitor-shot-match {
   justify-self: start;
   padding: 1px 6px;
