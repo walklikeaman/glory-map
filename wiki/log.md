@@ -16,6 +16,12 @@ Tip: `grep "^## \[" log.md | head -20` shows recent activity.
 
 ---
 
+## [2026-12-01] update | The slow reads answer inside the 3 s timeout
+**Object**: migration `20261201150000_the_slow_reads_answer_inside_the_timeout.sql` (applied on prod): `catalogue_entries` materialized view + pg_cron job `refresh-catalogue-entries`; `catalogue_letter`, `catalogue_letter_totals`, `city_catalogue_totals`, `map_candidate_points_in_view`.
+**Scenario**: incident (QA 25.11–01.12: directory, add-a-place and import failed on statement timeouts; 8 in one run on 01.12). Nikita said yes to a prod migration on 01.12.
+**Outcome**: ✅ measured on prod, warm, as `anon` (statement_timeout 3 s): `catalogue_letter('n')` 4.7 s → 0.11 s; city totals for three cities 1.8 s → 0.15 s; London map pins 0.84 s → 0.09 s with the same 1000 pins and counts.
+**What happened**: three causes. (1) `catalogue_index` groups all of `location_submissions` per call, and `directory_sort_key` sets `search_path`, so Postgres cannot inline it and runs it per work. Now precomputed in `catalogue_entries` (sort key and letter stored, indexed), refreshed concurrently every 15 minutes by pg_cron, so **a new film reaches the directory within 15 minutes**. (2) City totals now look each anchor up with a lateral join through `location_submissions_geog_idx` and count ids, not whole rows. (3) Map pins built each pin's film list with a correlated subquery over the CTE, quadratic per viewport; now one grouped pass, capped at the first 40 films by title.
+
 ## [2026-12-01] update | "Your shots" in the profile, and a delete for your own photo (#55)
 **Object**: `GET /api/shots?mine=1`, `DELETE /api/shots?id=`, `MyShots` in `VisitorShots.jsx`, `ownShots`/`ownShotLabel` in `place-shots.mjs`.
 **Scenario**: feature (#55)
