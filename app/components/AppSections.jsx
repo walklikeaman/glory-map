@@ -18,6 +18,7 @@ import { normalizeAttribution, requiredNotices } from "../lib/attribution.mjs";
 import { achievementsOf, collectionOf, gloryOf, levelOf, toggleWant } from "../lib/place-marks.mjs";
 import { readReviewOutcomes } from "../lib/suggestion-review.mjs";
 import { SUGGESTION_STATUS, sendSuggestion, suggestionStatusLabel, unsentSuggestions, validateSuggestion } from "../lib/suggestions.mjs";
+import { MyShots } from "./VisitorShots.jsx";
 
 export const SECTIONS = Object.freeze([
   { id: "map", label: "Map", Icon: MapIcon },
@@ -159,6 +160,7 @@ function ProfileView({ marks, accountUser, onOpenInterests, onOpenAccount }) {
           </ul>
         )}
       </section>
+      <MyShots signedIn={Boolean(accountUser)} />
       <section className="section-block">
         <h3>Achievements · {achievements.length}</h3>
         {achievements.length === 0 ? (

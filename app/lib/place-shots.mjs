@@ -110,3 +110,30 @@ export function shotStatusLabel(shot) {
   }
   return null;
 }
+
+// "Your shots" in the profile (#55): every shot the reader shared, wherever it was taken,
+// newest first. Rejected ones are left out: their file is already gone.
+export const OWN_SHOTS_LIMIT = 48;
+
+export function ownShots(rows, userId) {
+  return (Array.isArray(rows) ? rows : [])
+    .filter((row) => userId && row?.user_id === userId && row?.status !== "rejected" && row?.storage_path)
+    .map((row) => ({
+      id: row.id,
+      kind: row.kind === "recreation" ? "recreation" : "photo",
+      placeName: String(row.place_name ?? "").trim() || null,
+      caption: row.caption ?? null,
+      status: row.status,
+      checked: Boolean(row.ai_checked_at),
+      mine: true,
+      createdAt: row.created_at ?? null,
+      storagePath: row.storage_path,
+    }));
+}
+
+// One line under each of the reader's own shots.
+export function ownShotLabel(shot) {
+  if (shot?.status === "approved") return shot.kind === "recreation" ? "Shared · same view as the film" : "Shared";
+  if (shot?.status === "pending") return shot.checked ? "Held back for a closer look" : "Being checked";
+  return null;
+}

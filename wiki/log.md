@@ -16,6 +16,17 @@ Tip: `grep "^## \[" log.md | head -20` shows recent activity.
 
 ---
 
+## [2026-12-01] update | "Your shots" in the profile, and a delete for your own photo (#55)
+**Object**: `GET /api/shots?mine=1`, `DELETE /api/shots?id=`, `MyShots` in `VisitorShots.jsx`, `ownShots`/`ownShotLabel` in `place-shots.mjs`.
+**Scenario**: feature (#55)
+**Outcome**: ✅ success
+**What happened**: a signed-in reader's Profile now lists every shot they shared, on every place, newest first (48 at most). Each one shows its place, a plain state ("Shared", "Shared · same view as the film", "Being checked", "Held back for a closer look"), "Open" to its `/shot/<id>` page once shared, and "Delete". Delete asks a second time in the row itself ("Delete for good" / "Keep"), never through a browser dialog. Rejected shots are not listed: their file is already gone.
+
+Decision worth keeping: **the row is deleted before the file.** A row without a file only fails to sign and drops out of every list; a file without a row would sit in storage for good. The delete runs with the service role after `getOwnShot(id, userId)` matches the caller, because `place_shots` has no delete policy and adding one would need a production migration. A shot that is not yours answers 404, the same as a missing one.
+
+Not done: the public "community feed" half of #55. Approved shots are already public on each place and at `/shot/<id>`; a feed across places is a separate page.
+**Updated**: `app/api/shots/route.js`, `app/components/AppSections.jsx`, `app/globals.css`, `test/own-shots.test.mjs`, `docs/media/your-shots/`. No paid AI.
+
 ## [2026-11-30] update | A recreation is "then | now" only when the AI sees the same view (#59)
 **Object**: `app/lib/shot-frame-match.mjs`, `POST /api/shots`, `VisitorShots.jsx`.
 **Scenario**: feature (#59)
