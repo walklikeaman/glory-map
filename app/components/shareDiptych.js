@@ -2,7 +2,7 @@
 
 import { coverCrop, diptychFileName, diptychLayout, diptychText } from "../lib/diptych.mjs";
 
-function loadImage(src) {
+export function loadImage(src) {
   return new Promise((resolve, reject) => {
     const image = new Image();
     // The film frame comes from TMDB or a signed storage URL; both send CORS headers, and
@@ -14,7 +14,7 @@ function loadImage(src) {
   });
 }
 
-function drawCover(context, image, box) {
+export function drawCover(context, image, box) {
   const crop = coverCrop(image.naturalWidth, image.naturalHeight, box.width, box.height);
   if (!crop) return;
   context.drawImage(image, crop.sx, crop.sy, crop.sw, crop.sh, box.x, box.y, box.width, box.height);

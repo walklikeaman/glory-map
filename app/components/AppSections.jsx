@@ -19,6 +19,7 @@ import { achievementsOf, collectionOf, gloryOf, levelOf, toggleWant } from "../l
 import { readReviewOutcomes } from "../lib/suggestion-review.mjs";
 import { SUGGESTION_STATUS, sendSuggestion, suggestionStatusLabel, unsentSuggestions, validateSuggestion } from "../lib/suggestions.mjs";
 import { MyShots } from "./VisitorShots.jsx";
+import { TripCard } from "./TripCard.jsx";
 
 export const SECTIONS = Object.freeze([
   { id: "map", label: "Map", Icon: MapIcon },
@@ -160,6 +161,7 @@ function ProfileView({ marks, accountUser, onOpenInterests, onOpenAccount }) {
           </ul>
         )}
       </section>
+      <TripCard marks={marks} signedIn={Boolean(accountUser)} />
       <MyShots signedIn={Boolean(accountUser)} />
       <section className="section-block">
         <h3>Achievements · {achievements.length}</h3>
