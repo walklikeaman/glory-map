@@ -16,6 +16,14 @@ export const runtime = "nodejs";
 // understates what we hold. Same policy as /api/catalogue.
 const cacheHeaders = { "Cache-Control": "public, max-age=3600, stale-while-revalidate=86400" };
 const noStoreHeaders = { "Cache-Control": "private, no-store" };
+const staleHeaders = { "Cache-Control": "public, max-age=60" };
+
+// The page reads this route in-process on every visit, so the edge cache above never
+// shields the database from it. The city totals scan tens of thousands of rows and, cold,
+// still hit the 3 s statement timeout now and then (QA 02.12). So each server instance
+// keeps its last good answer: reused for 15 minutes (the catalogue view refreshes on the
+// same beat), and served stale if the database fails rather than printing "unavailable".
+const FRESH_FOR_MS = 15 * 60 * 1000;
 
 function defaultCreateReader(env) {
   const url = env.NEXT_PUBLIC_SUPABASE_URL;
@@ -42,10 +50,16 @@ export function createDirectoryCitiesHandler({
   createReader,
   cities = ALL_CITIES,
   logError = (...args) => console.error(...args),
+  now = () => Date.now(),
+  freshForMs = FRESH_FOR_MS,
 } = {}) {
   const makeReader = createReader ?? (() => defaultCreateReader(env));
+  let lastGood = null;
 
   return async function GET() {
+    if (lastGood && now() - lastGood.at < freshForMs) {
+      return Response.json(lastGood.payload, { headers: cacheHeaders });
+    }
     const reader = makeReader(env);
     if (!reader) {
       return Response.json({ error: "The directory is not configured" }, { status: 503, headers: noStoreHeaders });
@@ -78,9 +92,12 @@ export function createDirectoryCitiesHandler({
       const works = (letterTotals ?? []).reduce((sum, row) => sum + (row.works ?? 0), 0);
       const points = (letterTotals ?? []).reduce((sum, row) => sum + (row.points ?? 0), 0);
 
-      return Response.json({ cities: withCounts, letters, works, points }, { headers: cacheHeaders });
+      const payload = { cities: withCounts, letters, works, points };
+      lastGood = { payload, at: now() };
+      return Response.json(payload, { headers: cacheHeaders });
     } catch (error) {
       logError("directory-cities", error);
+      if (lastGood) return Response.json(lastGood.payload, { headers: staleHeaders });
       return Response.json({ error: "The directory is unavailable" }, { status: 502, headers: noStoreHeaders });
     }
   };
