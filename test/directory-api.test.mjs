@@ -250,6 +250,37 @@ test("the index is cached at the edge, and its failures are not", async () => {
   assert.equal(failed.headers.get("Cache-Control"), "private, no-store");
 });
 
+test("the index keeps its last good answer for 15 minutes, and serves it when the database fails", async () => {
+  // QA 02.12: the page reads this route in-process on every visit, and the city totals
+  // still hit the statement timeout when the database is cold.
+  let clock = 0;
+  let calls = 0;
+  let fail = false;
+  const handler = createDirectoryCitiesHandler({
+    env: ENV,
+    cities: [{ slug: "london", name: "London", country: "UK", lat: 51.5089, lng: -0.1241, radius_km: 20 }],
+    now: () => clock,
+    logError: () => {},
+    createReader: () => ({
+      loadCityTotals: async () => { calls += 1; if (fail) throw new Error("statement timeout"); return [{ slug: "london", works: 768, points: 3142 }]; },
+      loadLetterTotals: async () => [{ letter: "l", works: 10, points: 20 }],
+    }),
+  });
+
+  const first = await (await handler(get("/api/directory/cities"))).json();
+  clock = 14 * 60 * 1000;
+  await handler(get("/api/directory/cities"));
+  assert.equal(calls, 1, "a second visit inside 15 minutes does not touch the database");
+
+  clock = 16 * 60 * 1000;
+  fail = true;
+  const stale = await handler(get("/api/directory/cities"));
+  assert.equal(calls, 2);
+  assert.equal(stale.status, 200);
+  assert.deepEqual(await stale.json(), first);
+  assert.match(stale.headers.get("Cache-Control"), /max-age=60/);
+});
+
 // ---------- every place with an address ----------
 
 const place = (id, name) => ({ id, name });

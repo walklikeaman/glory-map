@@ -27,6 +27,12 @@ Decisions worth keeping: **made on the device, nothing uploaded, nothing stored*
 Not done: the server-rendered preview link of #62. Visits never leave the device, so a server cannot draw them without a new table and the reader's consent to store them.
 **Updated**: `app/components/shareDiptych.js` (exports `loadImage`, `drawCover`), `app/components/AppSections.jsx`, `app/globals.css`, `test/trip-reel.test.mjs`, `docs/media/trip-card/`. No paid AI.
 
+## [2026-12-02] update | The directory index keeps its last good answer
+**Object**: `createDirectoryCitiesHandler` in `app/api/directory/cities/route.js`.
+**Scenario**: QA 02.12. After the 01.12 migration, `/directory` still came up empty once. `city_catalogue_totals` for all 59 cities takes 0.6 s warm, but cold it hit the 3 s anon timeout twice in a row, retry included.
+**Outcome**: ✅ each server instance reuses its last good answer for 15 minutes and serves it stale (max-age=60) when the database fails. Only a cold instance with no answer yet still returns 502.
+**What happened**: the page calls the route in-process on every visit, so the route's edge `Cache-Control` never protected the database. A stale count only understates what we hold, the same policy as before.
+
 ## [2026-12-01] update | The slow reads answer inside the 3 s timeout
 **Object**: migration `20261201150000_the_slow_reads_answer_inside_the_timeout.sql` (applied on prod): `catalogue_entries` materialized view + pg_cron job `refresh-catalogue-entries`; `catalogue_letter`, `catalogue_letter_totals`, `city_catalogue_totals`, `map_candidate_points_in_view`.
 **Scenario**: incident (QA 25.11–01.12: directory, add-a-place and import failed on statement timeouts; 8 in one run on 01.12). Nikita said yes to a prod migration on 01.12.
