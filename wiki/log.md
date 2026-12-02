@@ -22,6 +22,17 @@ Tip: `grep "^## \[" log.md | head -20` shows recent activity.
 **Outcome**: ✅ measured on prod, warm, as `anon` (statement_timeout 3 s): `catalogue_letter('n')` 4.7 s → 0.11 s; city totals for three cities 1.8 s → 0.15 s; London map pins 0.84 s → 0.09 s with the same 1000 pins and counts.
 **What happened**: three causes. (1) `catalogue_index` groups all of `location_submissions` per call, and `directory_sort_key` sets `search_path`, so Postgres cannot inline it and runs it per work. Now precomputed in `catalogue_entries` (sort key and letter stored, indexed), refreshed concurrently every 15 minutes by pg_cron, so **a new film reaches the directory within 15 minutes**. (2) City totals now look each anchor up with a lateral join through `location_submissions_geog_idx` and count ids, not whole rows. (3) Map pins built each pin's film list with a correlated subquery over the CTE, quadratic per viewport; now one grouped pass, capped at the first 40 films by title.
 
+## [2026-12-02] update | A film trip card from your check-ins (#62)
+**Object**: `app/lib/trip-reel.mjs`, `app/components/TripCard.jsx`, Profile.
+**Scenario**: feature (#62, static collage first)
+**Outcome**: ✅ success
+**What happened**: the Profile has "Your film trip" once the reader has a real check-in. "Make a trip card" draws a 1080×1350 picture in the browser: "My film trip", "7 places · 6 films · Mar 2026 – Nov 2026", the trip's shape (the visited points joined in the order they were visited), up to three of the reader's own approved photos, the six newest places with their films, and "and N more". It is previewed, then sent through the share sheet or saved (`shareOrDownload`, the same as the then | now card).
+
+Decisions worth keeping: **made on the device, nothing uploaded, nothing stored**: check-ins live only in this browser (place-marks.mjs), and the card exists only when the reader presses the button, which is the opt-in #62 asks for. **Demo check-ins are left out** (somebody else's position), and only approved shots are used. **No map tiles on the card**: the shape is drawn on a plain ground, because a basemap on a picture that leaves the app would need its own credit and licence. A photo that fails to load or will not allow copying is dropped, never the card.
+
+Not done: the server-rendered preview link of #62. Visits never leave the device, so a server cannot draw them without a new table and the reader's consent to store them.
+**Updated**: `app/components/shareDiptych.js` (exports `loadImage`, `drawCover`), `app/components/AppSections.jsx`, `app/globals.css`, `test/trip-reel.test.mjs`, `docs/media/trip-card/`. No paid AI.
+
 ## [2026-12-01] update | "Your shots" in the profile, and a delete for your own photo (#55)
 **Object**: `GET /api/shots?mine=1`, `DELETE /api/shots?id=`, `MyShots` in `VisitorShots.jsx`, `ownShots`/`ownShotLabel` in `place-shots.mjs`.
 **Scenario**: feature (#55)

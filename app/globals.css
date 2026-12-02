@@ -2658,6 +2658,19 @@ figcaption a {
   font-weight: 700;
 }
 
+.trip-card-preview {
+  display: block;
+  width: 100%;
+  max-width: 360px;
+  border-radius: 12px;
+}
+
+.trip-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
 .my-shots-list {
   display: grid;
   gap: 10px;
