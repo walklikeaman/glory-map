@@ -242,7 +242,7 @@ test("the index is cached at the edge, and its failures are not", async () => {
   const bad = createDirectoryCitiesHandler({
     env: ENV,
     cities: [],
-    createReader: () => ({ loadCityTotals: async () => { throw new Error("nope"); }, loadLetterTotals: async () => [] }),
+    createReader: () => ({ loadCityTotals: async () => [], loadLetterTotals: async () => { throw new Error("nope"); } }),
     logError: () => {},
   });
   const failed = await bad(get("/api/directory/cities"));
@@ -279,6 +279,31 @@ test("the index keeps its last good answer for 15 minutes, and serves it when th
   assert.equal(stale.status, 200);
   assert.deepEqual(await stale.json(), first);
   assert.match(stale.headers.get("Cache-Control"), /max-age=60/);
+});
+
+test("a cold start whose city totals time out still lists the letters", async () => {
+  // QA 03.12: a fresh server instance has no last good answer, the city totals hit the
+  // statement timeout, and the index printed no letters at all though they answered.
+  let failCities = true;
+  const handler = createDirectoryCitiesHandler({
+    env: ENV,
+    cities: [{ slug: "london", name: "London", country: "UK", lat: 51.5089, lng: -0.1241, radius_km: 20 }],
+    logError: () => {},
+    createReader: () => ({
+      loadCityTotals: async () => { if (failCities) throw new Error("statement timeout"); return [{ slug: "london", works: 768, points: 3142 }]; },
+      loadLetterTotals: async () => [{ letter: "l", works: 10, points: 20 }],
+    }),
+  });
+
+  const half = await handler(get("/api/directory/cities"));
+  assert.equal(half.status, 200);
+  assert.match(half.headers.get("Cache-Control"), /max-age=60/);
+  assert.deepEqual(await half.json(), { letters: { l: 10 }, works: 10, points: 20, cities: [], citiesUnavailable: true });
+
+  failCities = false;
+  const whole = await (await handler(get("/api/directory/cities"))).json();
+  assert.equal(whole.cities[0].works, 768, "the half answer was not kept as the last good one");
+  assert.equal(whole.citiesUnavailable, undefined);
 });
 
 // ---------- every place with an address ----------

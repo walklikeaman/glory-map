@@ -65,42 +65,54 @@ export function createDirectoryCitiesHandler({
       return Response.json({ error: "The directory is not configured" }, { status: 503, headers: noStoreHeaders });
     }
 
-    try {
-      // Both halves of the index at once. They are independent queries against the same
-      // connection, so awaiting them together costs one round trip rather than two.
-      const [cityTotals, letterTotals] = await Promise.all([
-        reader.loadCityTotals(cityAnchors(cities)),
-        reader.loadLetterTotals(),
-      ]);
+    // Both halves of the index at once. They are independent queries against the same
+    // connection, so awaiting them together costs one round trip rather than two. They are
+    // settled separately: the letter totals read a materialized view and answer in ~0.1 s,
+    // while the city totals can still time out cold (QA 03.12, a fresh server instance with
+    // no last good answer printed no letters at all). The letters must not wait on cities.
+    const [cityResult, letterResult] = await Promise.allSettled([
+      reader.loadCityTotals(cityAnchors(cities)),
+      reader.loadLetterTotals(),
+    ]);
+    if (cityResult.status === "rejected") logError("directory-cities", cityResult.reason);
+    if (letterResult.status === "rejected") logError("directory-cities", letterResult.reason);
 
-      const bySlug = new Map((cityTotals ?? []).map((row) => [row.slug, row]));
-      // The gazetteer is the source of the LIST; the database only says how much is in
-      // each. A city the query said nothing about is shown at zero rather than dropped —
-      // vanishing on an empty answer is how a directory quietly hides a broken query.
-      const withCounts = cities.map((city) => ({
-        ...city,
-        works: bySlug.get(city.slug)?.works ?? 0,
-        points: bySlug.get(city.slug)?.points ?? 0,
-      }));
-
-      const letters = Object.fromEntries(
-        (letterTotals ?? []).map((row) => [row.letter, row.works]),
-      );
-      // Both halves of the index's headline are measured over the same rows. Summing the
-      // CITY points here instead would have printed "6,392 films with 20,296 places" — a
-      // global work count beside a count of only what happens to sit near a listed city.
-      const works = (letterTotals ?? []).reduce((sum, row) => sum + (row.works ?? 0), 0);
-      const points = (letterTotals ?? []).reduce((sum, row) => sum + (row.points ?? 0), 0);
-
-      const payload = { cities: withCounts, letters, works, points };
-      lastGood = { payload, at: now() };
-      return Response.json(payload, { headers: cacheHeaders });
-    } catch (error) {
-      logError("directory-cities", error);
+    if (cityResult.status === "rejected" || letterResult.status === "rejected") {
       if (lastGood) return Response.json(lastGood.payload, { headers: staleHeaders });
-      return Response.json({ error: "The directory is unavailable" }, { status: 502, headers: noStoreHeaders });
+      if (letterResult.status === "rejected") {
+        return Response.json({ error: "The directory is unavailable" }, { status: 502, headers: noStoreHeaders });
+      }
+      // Letters without cities: an honest half of the index, never cached as good.
+      return Response.json(
+        { ...summarise(letterResult.value), cities: [], citiesUnavailable: true },
+        { headers: staleHeaders },
+      );
     }
+
+    const bySlug = new Map((cityResult.value ?? []).map((row) => [row.slug, row]));
+    // The gazetteer is the source of the LIST; the database only says how much is in
+    // each. A city the query said nothing about is shown at zero rather than dropped —
+    // vanishing on an empty answer is how a directory quietly hides a broken query.
+    const withCounts = cities.map((city) => ({
+      ...city,
+      works: bySlug.get(city.slug)?.works ?? 0,
+      points: bySlug.get(city.slug)?.points ?? 0,
+    }));
+
+    const payload = { cities: withCounts, ...summarise(letterResult.value) };
+    lastGood = { payload, at: now() };
+    return Response.json(payload, { headers: cacheHeaders });
   };
+}
+
+function summarise(letterTotals) {
+  const letters = Object.fromEntries((letterTotals ?? []).map((row) => [row.letter, row.works]));
+  // Both halves of the index's headline are measured over the same rows. Summing the
+  // CITY points here instead would have printed "6,392 films with 20,296 places" — a
+  // global work count beside a count of only what happens to sit near a listed city.
+  const works = (letterTotals ?? []).reduce((sum, row) => sum + (row.works ?? 0), 0);
+  const points = (letterTotals ?? []).reduce((sum, row) => sum + (row.points ?? 0), 0);
+  return { letters, works, points };
 }
 
 export const GET = createDirectoryCitiesHandler();
