@@ -56,9 +56,11 @@ export default async function DirectoryPage() {
         <Link className="work-back" href="/">← Map</Link>
         <h1>Directory</h1>
         <p className="directory-lede">
-          {data
-            ? directorySummary({ works, points, cities: stocked.length })
-            : "The directory is unavailable right now."}
+          {!data
+            ? "The directory is unavailable right now."
+            : data.citiesUnavailable
+              ? `${directorySummary({ works, points, cities: 0 }).split(", and ")[0]}.`
+              : directorySummary({ works, points, cities: stocked.length })}
         </p>
         <p className="directory-note">
           A city here is a point and a radius, not a name — the films listed are the ones we
@@ -70,7 +72,11 @@ export default async function DirectoryPage() {
 
       <section className="directory-block" aria-label="By city">
         <h2>By city</h2>
-        {groups.length === 0 && <p className="directory-empty">No cities to browse yet.</p>}
+        {data?.citiesUnavailable ? (
+          <p className="directory-empty">The city list is slow to answer right now. Reload in a minute.</p>
+        ) : (
+          groups.length === 0 && <p className="directory-empty">No cities to browse yet.</p>
+        )}
         {groups.map((group) => (
           <div key={group.country} className="directory-country">
             <h3>{group.country}</h3>

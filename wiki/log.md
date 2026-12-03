@@ -16,6 +16,15 @@ Tip: `grep "^## \[" log.md | head -20` shows recent activity.
 
 ---
 
+## [2026-12-03] incident | The directory lists its letters even when city totals time out
+
+QA 03.12 on a fresh server: `city_catalogue_totals` timed out twice (first try and retry), the
+instance had no last good answer yet, and `/directory` showed "unavailable" with no letter links,
+although the letter totals (materialized view, ~0.1 s) had answered. `/api/directory/cities` now
+settles the two queries separately and returns the letters with `citiesUnavailable: true`; that
+half answer is never kept as the last good one. Cold timeouts on the city disc queries remain;
+the DB-side fix is in TASKS.md and needs a prod migration.
+
 ## [2026-12-03] update | Follow one character through the story trail (#76)
 **Object**: `app/lib/trail-characters.mjs`, `app/api/characters/route.js`, the trail controls in `SceneMapApp.jsx`.
 **Scenario**: feature (#76)
