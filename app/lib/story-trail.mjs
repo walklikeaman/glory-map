@@ -193,6 +193,9 @@ export function trailStops(scenes, placeByNorm) {
       // arrival. Carried from the place, never from the scene: a scene beat is a model's
       // reading of the plot, a place sentence is a sourced fact.
       sentence: place.sentence ?? null,
+      // The scene's plot line, which only a revealed scene carries. Read to follow one
+      // character (#76), never spoken: what is said on arrival is the sentence above.
+      plot_beat: scene.plot_beat ?? null,
     });
   }
   return stops;
