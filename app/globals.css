@@ -4226,6 +4226,10 @@ figcaption a {
 .trail-chapters button.is-active small { color: var(--accent); }
 .trail-chapters button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
+/* Follow a character (#76): the same scrolling chips, under a short label. */
+.trail-follow { display: grid; gap: 4px; width: 100%; }
+.trail-follow > span { color: var(--muted); font-size: 0.72rem; }
+
 .trail-order {
   display: grid;
   grid-template-columns: 1fr 1fr;

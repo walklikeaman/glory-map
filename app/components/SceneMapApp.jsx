@@ -80,6 +80,7 @@ import { onFootNote, orderTrail, TRAIL_ORDER, trailOrderNote, walkRuns } from ".
 import { trailFileName, trailGeoJson, trailOrderFromParams, trailShareUrl } from "../lib/trail-share.mjs";
 import { googleMapsDirectionsUrl, gpxFileName, routeGpx } from "../lib/route-export.mjs";
 import { scrubIndex, scrubLabel, scrubStops } from "../lib/trail-scrubber.mjs";
+import { followableCharacters, followStops } from "../lib/trail-characters.mjs";
 import {
   achievementsOf, checkIn, checkInMessage, demoCheckIn, distanceFromYou, emptyMarks, gloryOf, isWanted, loadMarks,
   progressOf, saveMarks, toggleWant, visitOf,
@@ -2003,7 +2004,11 @@ export default function SceneMapApp() {
   const [trailChapterIndex, setTrailChapterIndex] = useState(null);
   // The timeline's position (#75); null until the reader moves it.
   const [trailScrub, setTrailScrub] = useState(null);
-  useEffect(() => { setTrailChapterIndex(null); setTrailScrub(null); }, [graphWorkId]);
+  // One character's path through the trail (#76): their names from Wikidata, and the one
+  // the reader follows, or null for everyone.
+  const [trailCharacters, setTrailCharacters] = useState([]);
+  const [trailFollow, setTrailFollow] = useState(null);
+  useEffect(() => { setTrailChapterIndex(null); setTrailScrub(null); setTrailFollow(null); }, [graphWorkId]);
 
   // "My films only", decided here and nowhere else. The library is in localStorage and
   // never reaches the server ([[personal-library]]), so the server cannot filter by it —
@@ -2324,7 +2329,7 @@ export default function SceneMapApp() {
   // Stops are built from places ALREADY on the map, keyed by normalised name — the
   // trail extractor is forbidden from emitting coordinates, so a scene only becomes a
   // stop when it matches a place we independently hold.
-  const trailStopList = useMemo(() => {
+  const storyStopList = useMemo(() => {
     if (trailScenes.length === 0) return [];
     const byNorm = new Map(
       trailPlaces.map((place) => [normalizePlaceName(place.name), {
@@ -2339,6 +2344,14 @@ export default function SceneMapApp() {
       byNorm,
     );
   }, [trailScenes, trailPlaces]);
+  // Who can be followed is read from the stops the reader can see, so hiding the rest of
+  // the story again also takes away a chip for someone met only there.
+  const followable = useMemo(() => followableCharacters(storyStopList, trailCharacters), [storyStopList, trailCharacters]);
+  const followed = followable.some((character) => character.name === trailFollow) ? trailFollow : null;
+  const trailStopList = useMemo(
+    () => (followed ? followStops(storyStopList, followed, trailCharacters) : storyStopList),
+    [storyStopList, followed, trailCharacters],
+  );
 
   // What walk mode actually walks. The story trail is the richer answer — stops in
   // PLOT order — but it needs every scene resolved to a place we hold, which is not
@@ -2464,6 +2477,20 @@ export default function SceneMapApp() {
     })();
     return () => controller.abort();
   }, [graphWorkId, trailSpoilers]);
+
+  // The work's characters, once there is a trail to follow them through. Most works have
+  // none listed; then nothing is offered.
+  const trailQid = trailScenes.length > 0 ? trailWork?.wikidata_id ?? null : null;
+  useEffect(() => {
+    setTrailCharacters([]);
+    if (!trailQid) return undefined;
+    const controller = new AbortController();
+    fetch(`/api/characters?qid=${encodeURIComponent(trailQid)}`, { signal: controller.signal })
+      .then((response) => (response.ok ? response.json() : { names: [] }))
+      .then((body) => setTrailCharacters(Array.isArray(body?.names) ? body.names : []))
+      .catch(() => {});
+    return () => controller.abort();
+  }, [trailQid]);
 
   const activeFilmFrames = activeLocation?.backdrop && activeLocation?.backdropVerified
     ? [{
@@ -4139,6 +4166,26 @@ export default function SceneMapApp() {
               is worse than no option. */}
           {trailScenes.length > 0 && (
             <div className="trail-controls" role="group" aria-label="Story trail">
+              {followable.length > 0 && (
+                <div className="trail-follow">
+                  <span id="trail-follow-label">Follow a character</span>
+                  <div className="trail-chapters" role="radiogroup" aria-labelledby="trail-follow-label">
+                    {[{ name: null, count: storyStopList.length }, ...followable].map((character) => (
+                      <button
+                        key={character.name ?? "everyone"}
+                        type="button"
+                        role="radio"
+                        aria-checked={followed === character.name}
+                        className={followed === character.name ? "is-active" : ""}
+                        onClick={() => { setTrailFollow(character.name); setTrailChapterIndex(null); setTrailScrub(null); }}
+                      >
+                        {character.name ?? "Everyone"} <small>{character.count}</small>
+                      </button>
+                    ))}
+                  </div>
+                  {followed && <small className="trail-order-note">The scenes whose plot line names {followed}, in story order.</small>}
+                </div>
+              )}
               {trailChapterList.length > 1 && (
                 <div className="trail-chapters" role="radiogroup" aria-label="City chapter">
                   {trailChapterList.map((chapter) => (

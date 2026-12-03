@@ -16,6 +16,17 @@ Tip: `grep "^## \[" log.md | head -20` shows recent activity.
 
 ---
 
+## [2026-12-03] update | Follow one character through the story trail (#76)
+**Object**: `app/lib/trail-characters.mjs`, `app/api/characters/route.js`, the trail controls in `SceneMapApp.jsx`.
+**Scenario**: feature (#76)
+**Outcome**: ✅ success
+**What happened**: a story trail now offers "Follow a character": chips for the people named in at least two of its visible stops ("The Joker 6 · Batman 5 · Harvey Dent 4 · Jim Gordon 3" on The Dark Knight). Picking one narrows the trail to their scenes, in story order; chapters, both orders, the timeline, share and GeoJSON all work on the narrowed trail.
+
+Decisions worth keeping: **who the characters are comes from Wikidata** (P674, plus the cast's roles P161/P453 and P4633), one SPARQL read cached a day at the edge. **Which scene is whose comes from the scene's own plot line** (the Wikipedia quote it was placed from), matched by case and on word edges, with the "(Wikipedia, <title>)" citation stripped first (it put Harry in every Harry Potter scene). A name part counts only when no other character shares it and it is not a title or common word ("Harry", not "Potter"; "Darcy", not "Mark"). **No model, no column, no migration.** **It cannot spoil**: only revealed scenes carry a beat, so a chip is never offered for someone met only later, and turning the whole trail off takes the chip away.
+
+Measured on real trails: The Dark Knight 4 characters, Batman Begins 3, Skyfall 4, Harry Potter 1; GoldenEye and Bridget Jones none (thin Wikidata data or one mention each), so nothing is shown there.
+**Updated**: `app/lib/story-trail.mjs` (a stop carries `plot_beat`), `app/globals.css`, `test/trail-characters.test.mjs`, `docs/media/follow-character/`. No paid AI.
+
 ## [2026-12-02] update | A film trip card from your check-ins (#62)
 **Object**: `app/lib/trip-reel.mjs`, `app/components/TripCard.jsx`, Profile.
 **Scenario**: feature (#62, static collage first)
