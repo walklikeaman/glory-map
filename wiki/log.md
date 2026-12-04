@@ -16,6 +16,17 @@ Tip: `grep "^## \[" log.md | head -20` shows recent activity.
 
 ---
 
+## [2026-12-04] update | See a place as the satellite showed it in its film's year (#159)
+**Object**: `app/lib/wayback.mjs`, `app/api/wayback/route.js`, the place card and basemap in `SceneMapApp.jsx`.
+**Scenario**: feature (#159)
+**Outcome**: ✅ success
+**What happened**: the place card has "See it as in 2015" when its film has a year. It swaps the map's ground for Esri World Imagery Wayback: the newest release at or before the end of that year (Spectre 2015 → the release of 16 Dec 2015). "Back to today's map" or opening another place turns it off. A film from before 2014 gets the button greyed out with "The satellite archive starts in 2014, so it cannot show this place in 1999", never 2014 pictures under a 1999 label.
+
+Decisions worth keeping: **the label is the release date, not the year asked for**, and it says the pictures were taken on or before that day (a release can carry older imagery; the per-point capture date lives on metadata.maptiles.arcgis.com, which the cloud proxy refuses, so it is not read yet). **Same provider and credit as the Satellite layer**, so no new licence. **A lens, not a basemap**: off by default, off again for each new place, and the layers menu still shows the reader's own choice. The release list (199 releases, 2014-02-20 → 2026) is read on our server from Esri's public config and cached a day.
+
+Cloud check: the tile host `wayback.maptiles.arcgis.com` is refused by the cloud proxy, so Playwright stubbed the tiles and checked the request went to the right release (28163 for Spectre). Real imagery needs a check on production.
+**Updated**: `app/globals.css`, `test/wayback.test.mjs`, `docs/media/time-lens/`. No paid AI.
+
 ## [2026-12-03] incident | The directory lists its letters even when city totals time out
 
 QA 03.12 on a fresh server: `city_catalogue_totals` timed out twice (first try and retry), the
