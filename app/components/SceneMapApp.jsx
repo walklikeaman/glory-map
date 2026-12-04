@@ -81,6 +81,7 @@ import { trailFileName, trailGeoJson, trailOrderFromParams, trailShareUrl } from
 import { googleMapsDirectionsUrl, gpxFileName, routeGpx } from "../lib/route-export.mjs";
 import { scrubIndex, scrubLabel, scrubStops } from "../lib/trail-scrubber.mjs";
 import { followableCharacters, followStops } from "../lib/trail-characters.mjs";
+import { lensFor, lensNote, waybackLayer } from "../lib/wayback.mjs";
 import {
   achievementsOf, checkIn, checkInMessage, demoCheckIn, distanceFromYou, emptyMarks, gloryOf, isWanted, loadMarks,
   progressOf, saveMarks, toggleWant, visitOf,
@@ -1760,6 +1761,28 @@ export default function SceneMapApp() {
     () => layers.find((layer) => layer.id === basemapId) ?? layerById(basemapId),
     [layers, basemapId],
   );
+  // The dated satellite lens (#159): the open place seen as Esri's satellite showed it in
+  // its film's year. Off by default and off again for each new place: it is a lens on one
+  // place, not a basemap. The release list is read once, when a card first has a year.
+  const [lensReleases, setLensReleases] = useState(null);
+  const [lensOn, setLensOn] = useState(false);
+  const lensYear = activeLocation?.year ?? null;
+  useEffect(() => { setLensOn(false); }, [activeLocation?.id]);
+  useEffect(() => {
+    if (!lensYear || lensReleases !== null) return undefined;
+    const controller = new AbortController();
+    fetch("/api/wayback", { signal: controller.signal })
+      .then((response) => (response.ok ? response.json() : { releases: [] }))
+      .then((body) => setLensReleases(Array.isArray(body?.releases) ? body.releases : []))
+      .catch((error) => { if (error?.name !== "AbortError") setLensReleases([]); });
+    return () => controller.abort();
+  }, [lensYear, lensReleases]);
+  const lens = useMemo(() => (lensReleases === null ? null : lensFor(lensReleases, lensYear)), [lensReleases, lensYear]);
+  // What the map draws. The layers menu keeps showing the reader's own choice underneath.
+  const drawnBasemap = useMemo(
+    () => (lensOn && lens?.available ? waybackLayer(lens.release) : basemap),
+    [lensOn, lens, basemap],
+  );
   // What the map reports as it moves, and the two different things that ride on it.
   //
   // The COUNT of what is on screen is published immediately; the FETCH is debounced. They
@@ -1824,6 +1847,8 @@ export default function SceneMapApp() {
       // What the source wrote, when `scene` is our English rendering of it.
       sceneOriginal: lead.note && lead.note_original ? lead.note_original : null,
       position: [lat, lng],
+      // The lead work's year, which the dated satellite lens (#159) is asked for.
+      year: lead.year ?? null,
       // Hollow means a source named it and nobody on our side has checked it. The sheet
       // must not present a queue row as a fact.
       isCandidate: props.status !== "verified",
@@ -4045,7 +4070,7 @@ export default function SceneMapApp() {
           zoom={opened?.zoom ?? 12}
           minZoom={3}
           maxZoom={19}
-          basemap={basemap}
+          basemap={drawnBasemap}
           onViewport={onMapViewport}
           onBackgroundClick={() => setActiveLocation(null)}
         >
@@ -5422,6 +5447,21 @@ export default function SceneMapApp() {
             {/* Deep links, never embeds: Street View is the only free way to see the
                 facade from the pavement without going there, and their imagery is not
                 licensed to be pulled into our own map. */}
+            {lensYear && lens && lens.reason !== "no_year" && (
+              <div className="time-lens">
+                <button
+                  type="button"
+                  className={`ghost-button${lensOn && lens.available ? " is-active" : ""}`}
+                  aria-pressed={lensOn && lens.available}
+                  disabled={!lens.available}
+                  onClick={() => setLensOn((on) => !on)}
+                >
+                  <History size={16} aria-hidden="true" />
+                  {lensOn && lens.available ? "Back to today's map" : `See it as in ${lensYear}`}
+                </button>
+                {(lensOn || !lens.available) && <small role="status">{lensNote(lens, lensYear)}</small>}
+              </div>
+            )}
             {/* UX-6: one "Open in maps" menu instead of a row of three buttons. */}
             {activeMapLinks.length > 0 && (
               <details className="open-in-maps">

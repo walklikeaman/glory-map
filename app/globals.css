@@ -6678,3 +6678,9 @@ figcaption a {
   font-weight: 700;
   text-align: center;
 }
+
+/* The dated satellite lens (#159): a button and, when it matters, what it shows or why not. */
+.time-lens { display: grid; gap: 4px; }
+.time-lens .ghost-button.is-active { border-color: var(--accent); color: var(--accent); }
+.time-lens .ghost-button:disabled { opacity: 0.55; cursor: not-allowed; }
+.time-lens small { color: var(--muted); font-size: 0.74rem; line-height: 1.35; }
