@@ -204,3 +204,28 @@ export function notableEmptyReason({
     text: `${drawn} ${drawn === 1 ? "film is" : "films are"} here, none rated by enough people to rank.`,
   };
 }
+
+// "Known for" while one work is picked (QA 03.11). The queue layer skips a work-scoped view,
+// so `filmsHere` is empty then, and the panel said "Nothing here passes your filters" beside
+// the picked work's own pins. With a work picked the honest answer is that work: one row,
+// its places, and its rating when the profile carried one. Null until its places arrive.
+export function pickedWorkNotable(work, locations, ratings = null) {
+  if (!work?.id || !work?.title) return null;
+  const places = (Array.isArray(locations) ? locations : [])
+    .map((location) => location?.position)
+    .filter((position) => Array.isArray(position) && position.every(Number.isFinite))
+    .map(([lat, lng]) => ({ lat, lng }));
+  if (!places.length) return null;
+  // The profile's scores are on one 0–100 scale; the map's films carry IMDb's own 0–10.
+  const imdb = Array.isArray(ratings) ? ratings.find((rating) => rating?.source === "imdb") : null;
+  const score = numberOrNull(imdb?.score);
+  return {
+    work_id: work.id,
+    title: work.title,
+    year: work.year ?? null,
+    kind: work.kind ?? null,
+    imdb: score === null ? null : Math.round(score) / 10,
+    imdb_votes: numberOrNull(imdb?.votes),
+    places,
+  };
+}
