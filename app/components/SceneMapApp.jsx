@@ -120,7 +120,7 @@ import {
   narrowingFilters, workChipTitle, writeFilterParams,
 } from "../lib/filter-url.mjs";
 import {
-  EMPTY_REASON, labelledPlaces, notableEmptyReason, notableHere, ratingOf,
+  EMPTY_REASON, labelledPlaces, notableEmptyReason, notableHere, pickedWorkNotable, ratingOf,
 } from "../lib/notable-here.mjs";
 import {
   DEFAULT_SORT,
@@ -2008,6 +2008,7 @@ export default function SceneMapApp() {
   const [trailScenes, setTrailScenes] = useState([]);
   const [trailPlaces, setTrailPlaces] = useState([]);
   const [trailWork, setTrailWork] = useState(null); // the /api/work `work` the places above belong to
+  const [trailRatings, setTrailRatings] = useState([]); // the same work's ratings, for "Known for"
   const [trailCandidates, setTrailCandidates] = useState([]); // the same work's unconfirmed rows
   // Spoiler-free is the DEFAULT, never a setting someone has to find: with progress 0
   // the server withholds each unreached scene's coordinates entirely, so the trail
@@ -2124,16 +2125,26 @@ export default function SceneMapApp() {
   // What this part of the map is known for. The panel could say how MANY films were in view
   // and never which ones mattered — "994 films · 2,480 places" is a quantity, and the
   // question a visitor arrives with is "what is this place famous for".
-  const notable = useMemo(() => notableHere(filmsHere, { limit: 5 }), [filmsHere]);
+  // With a work picked the queue layer draws nothing, so the answer is the work itself.
+  const pickedNotable = useMemo(
+    () => (graphWorkId && trailWork?.id === graphWorkId
+      ? pickedWorkNotable(trailWork, [...workPlacesAsLocations(trailWork, trailPlaces), ...(candidatesOn ? workCandidatesAsLocations(trailWork, trailCandidates, { confirmed: trailPlaces }) : [])], trailRatings)
+      : null),
+    [graphWorkId, trailWork, trailPlaces, trailCandidates, trailRatings, candidatesOn],
+  );
+  const notable = useMemo(
+    () => (pickedNotable ? [pickedNotable] : notableHere(filmsHere, { limit: 5 })),
+    [pickedNotable, filmsHere],
+  );
   // Why "Known for" is empty, when it is. Only meaningful while the queue layer exists at
   // all — with the whole graph layer off there is no map answer to explain.
-  const notableEmpty = useMemo(() => (graphLayerOn ? notableEmptyReason({
+  const notableEmpty = useMemo(() => (graphLayerOn && !pickedNotable ? notableEmptyReason({
     notable,
     filmsHere,
     summary: graphSummary,
     candidatesOn,
     activeFilters: narrowing.length,
-  }) : null), [graphLayerOn, notable, filmsHere, graphSummary, candidatesOn, narrowing]);
+  }) : null), [graphLayerOn, pickedNotable, notable, filmsHere, graphSummary, candidatesOn, narrowing]);
 
 
   // Which pins have earned a name. The same ranking the list above uses, spent on the map:
@@ -2495,6 +2506,7 @@ export default function SceneMapApp() {
         setTrailPlaces(places.filter((place) => place.lat !== null && place.lng !== null));
         setTrailCandidates(Array.isArray(profileBody.candidates) ? profileBody.candidates : []);
         setTrailWork(profileBody.work?.id ? profileBody.work : null);
+        setTrailRatings(Array.isArray(profileBody.ratings) ? profileBody.ratings : []);
       } catch (error) {
         // Most works have no trail extracted yet; that is an ordinary outcome.
         if (error?.name !== "AbortError") { setTrailScenes([]); setTrailPlaces([]); setTrailCandidates([]); setTrailWork(null); }
@@ -4679,7 +4691,11 @@ export default function SceneMapApp() {
                       has checked. The panel's most prominent list was the one place the product
                       made no claim about its own evidence, which is the same failure as the
                       London cover strip in a new shape. */}
-                  <p className="notable-note" title="These come from film-location guides and Wikipedia. We have not confirmed each spot ourselves yet.">Reported by location guides · unconfirmed</p>
+                  {pickedNotable ? (
+                    <p className="notable-note">{pickedNotable.places.length} {pickedNotable.places.length === 1 ? "place" : "places"} on the map{trailPlaces.length > 0 ? `, ${trailPlaces.length} confirmed` : ", none confirmed yet"}</p>
+                  ) : (
+                    <p className="notable-note" title="These come from film-location guides and Wikipedia. We have not confirmed each spot ourselves yet.">Reported by location guides · unconfirmed</p>
+                  )}
                 </section>
               )}
 

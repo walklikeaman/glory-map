@@ -233,3 +233,19 @@ test("a film with neither rating has no rating, not a zero", () => {
   assert.equal(ratingOf({ title: "Half", tmdb: 8 }), null);
   assert.equal(notability({ title: "Nothing" }), null);
 });
+
+test("with a work picked, Known for names that work, with its places and its IMDb rating", async () => {
+  const { pickedWorkNotable, ratingOf } = await import("../app/lib/notable-here.mjs");
+  const work = { id: "w1", title: "Spectre", year: 2015, kind: "film" };
+  const locations = [{ position: [19.43, -99.13] }, { position: [51.5, -0.12] }, { position: null }, { position: [NaN, 1] }];
+  const ratings = [{ source: "tmdb", score: 65.71, votes: 11484 }, { source: "imdb", score: 68, votes: 501548 }];
+  const film = pickedWorkNotable(work, locations, ratings);
+  assert.deepEqual(film, {
+    work_id: "w1", title: "Spectre", year: 2015, kind: "film", imdb: 6.8, imdb_votes: 501548,
+    places: [{ lat: 19.43, lng: -99.13 }, { lat: 51.5, lng: -0.12 }],
+  });
+  assert.equal(ratingOf(film).score, 6.8);
+  assert.equal(pickedWorkNotable(work, locations).imdb, null);
+  assert.equal(pickedWorkNotable(work, []), null);
+  assert.equal(pickedWorkNotable(null, locations), null);
+});

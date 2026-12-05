@@ -16,6 +16,13 @@ Tip: `grep "^## \[" log.md | head -20` shows recent activity.
 
 ---
 
+## [2026-12-05] update | "Known for" names the picked work
+**Object**: `pickedWorkNotable` in `app/lib/notable-here.mjs`, the "Known for" block in `SceneMapApp.jsx`.
+**Scenario**: QA bug (03.11, top open QA line)
+**Outcome**: ✅ success
+**What happened**: with a work picked, "Known for" said "Nothing here passes your filters" while the work's own pins were on the map. Cause: the queue layer skips a work-scoped view, so `filmsHere` was empty, and the picked work counts as a narrowing filter. Now, once the work's places arrive, the block lists that work with its IMDb rating (the profile's 0–100 score turned back into 0–10) and says "17 places on the map, 6 confirmed" instead of the queue-only "Reported by location guides · unconfirmed". Unconfirmed rows are counted only while "Unconfirmed places" is on, so the number matches the pins.
+**Updated**: `test/notable-here.test.mjs`, `TASKS.md`, `docs/media/known-for-picked/`. No paid AI.
+
 ## [2026-12-04] update | See a place as the satellite showed it in its film's year (#159)
 **Object**: `app/lib/wayback.mjs`, `app/api/wayback/route.js`, the place card and basemap in `SceneMapApp.jsx`.
 **Scenario**: feature (#159)
