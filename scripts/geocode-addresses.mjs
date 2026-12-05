@@ -45,7 +45,10 @@ async function search(q, attempt = 0) {
     await sleep(30000 * (attempt + 1));
     return search(q, attempt + 1);
   }
-  if (response.status === 429) {
+  // 629 is the OSM CDN refusing this client outright (2026-12-04/05: every search, while
+  // /status answered 200). It is a block, not a broken query, so it stops the run the
+  // same way a long 429 does instead of crashing it.
+  if (response.status === 429 || response.status === 629) {
     // The cloud egress IP is shared, so Nominatim throttles it for minutes at a time
     // (2026-11-16..18: three nights cut short). Wait 2, 5, then 10 minutes; after that
     // the run stops cleanly and the rest waits for the next night.
@@ -99,7 +102,7 @@ async function main() {
         results = await search(q);
       } catch (failure) {
         if (!failure.throttled) throw failure;
-        console.log("nominatim still throttling after 17 min of waiting: stopping, the rest waits for the next run");
+        console.log("nominatim still throttling or blocking after 17 min of waiting: stopping, the rest waits for the next run");
         stopped = true;
         break;
       }
