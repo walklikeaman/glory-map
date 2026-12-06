@@ -16,6 +16,16 @@ Tip: `grep "^## \[" log.md | head -20` shows recent activity.
 
 ---
 
+## [2026-12-06] update | City reads use a narrow point table (cold timeouts)
+
+Nikita approved (06.12). Migration `20261206190000_city_reads_use_a_narrow_point_table.sql`,
+applied on prod: materialized view `city_points` (id, work_id, place_name, geog; 52k rows,
+12 MB, written in geohash order) with a GiST index, refreshed concurrently by the pg_cron
+job `refresh-city-points` at :07/:22/:37/:52. `city_catalogue` and `city_catalogue_totals`
+read it instead of the 58 MB `location_submissions` heap. Measured as anon: totals for 20
+cities 4.9 s / 28k buffers → 0.26 s / 3.1k; Vancouver page 0.52 s → 0.08 s; London count
+identical (3,376). A new place reaches city pages within 15 minutes.
+
 ## [2026-12-06] update | Lower-case place names get their capitals back
 **Object**: new `app/lib/place-display-name.mjs`; used in `submission-places.mjs` (work card + map candidates), `map-points.mjs` (candidate pins), `api/trip/tour`, `promote-submission.mjs` (`bestName`) and `submission-review.mjs` (shared credit pattern).
 **Scenario**: 113 queue rows (mostly reelstreets, movielocations) store names in lower case, e.g. "2 rue françois ier, 75008 paris"; 11 of them were already promoted to `places` that way (The Crown's Paris stops). Some lower-case "names" are photo credits: "wikimedia / timsdad", "flickr / paul_si", "istockphoto/espeascod".
