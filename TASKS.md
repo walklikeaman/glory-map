@@ -93,7 +93,7 @@ Take the first unchecked line that has no open PR. One line = one PR, checked on
 - [ ] Geocode the ~19k older rows with an address and no point (reelstreets 7.6k, wikipedia 7.4k, movielocations 4k), ~2,000 a night
 - [ ] **City pass** (Nikita 2026-11-19): every country's top-100 cities → the films and series shot there (`scripts/ingest-city-works.mjs --country Q.. --cities 100 --write`: Wikidata P915 + "Films shot in <city>"), then web research in queue order (`research-locations.mjs --queue cities/<Q>.json`). One country a night in the order of `/mnt/project-files/glorymap-research/cities/countries.json` (197 states, big film countries first). Test 19.11: Italy's 10 biggest cities named 1,017 works, 932 not in the catalogue; 10 researched for $0.52 → 90 places
 - [ ] 124 of 204 world capitals have no works (mostly Africa, Asia, Oceania): `ingest-country-works.mjs` per country, then the resolver
-- [ ] Paris candidates have lower-case address names ("2 rue françois ier, 75008 paris"): give them a real name
+- [x] Paris candidates have lower-case address names ("2 rue françois ier, 75008 paris"): give them a real name. Done 06.12: `place-display-name.mjs` restores capitals on all-lower-case names on every candidate surface and at promotion, drops photo credits (flickr/istockphoto/…); the 11 published places renamed in the DB.
 - [ ] Places whose Wikidata entity has no English label stay in their own script ("замок де Сонне"): read the label by Q-id, not by search
 
 ## In progress

@@ -29,6 +29,7 @@ import { findFilmTourTemplate } from "../../../lib/film-tour-templates.mjs";
 import { finiteOrNull } from "../../../lib/numbers.mjs";
 import { factDistance } from "../../../lib/facts.mjs";
 import { isRefusedSource } from "../../../lib/submission-places.mjs";
+import { displayPlaceName } from "../../../lib/place-display-name.mjs";
 import { collapseSameSpot, splitTripStops, toStop } from "../../../lib/trip-plan.mjs";
 import { USER_AGENT } from "../../../lib/user-agent.mjs";
 
@@ -192,12 +193,12 @@ export function stopsFromRows({ byId, links = [], queue = [] }) {
   }
 
   const candidates = queue
-    .filter((row) => !isRefusedSource(row?.source_kind))
+    .filter((row) => !isRefusedSource(row?.source_kind) && displayPlaceName(row?.place_name))
     .map((row) => {
       const work = byId?.get(row.work_id);
       return {
         submission_id: row.id,
-        place_name: row.place_name,
+        place_name: displayPlaceName(row.place_name),
         area_hint: row.area_hint,
         source_kind: row.source_kind,
         source_url: row.source_url,

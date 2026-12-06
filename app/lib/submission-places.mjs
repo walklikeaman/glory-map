@@ -16,6 +16,7 @@
 // whole grounding rule in one commit.
 
 import { finiteOrNull } from "./numbers.mjs";
+import { displayPlaceName } from "./place-display-name.mjs";
 import { metresApart, namesMatch } from "./place-dedup.mjs";
 import { studioLotAccessNote, studioLotAt, studioLotSentence } from "./studio-lots.mjs";
 
@@ -131,11 +132,14 @@ function submissionDescription(row, workTitle, matchedBy) {
   return `${head}${place} is listed as a location for ${workTitle} by ${who}.${unchecked}${checked}${caveat}`;
 }
 
-export function submissionToLocation(row, { work, kind, matchedBy = MATCHED_BY.id }) {
-  const lat = finiteOrNull(row?.lat);
-  const lng = finiteOrNull(row?.lng);
+export function submissionToLocation(source, { work, kind, matchedBy = MATCHED_BY.id }) {
+  const lat = finiteOrNull(source?.lat);
+  const lng = finiteOrNull(source?.lng);
   if (lat === null || lng === null) return null;
-  if (!String(row?.place_name ?? "").trim()) return null;
+  // Lower-case addresses get their capitals back; a photo credit is not a place.
+  const name = displayPlaceName(source?.place_name);
+  if (!name) return null;
+  const row = { ...source, place_name: name };
 
   const labels = SOURCE_LABELS[row.source_kind] ?? { evidence: "submission", title: "Source record" };
 
@@ -246,9 +250,10 @@ function candidateRank(candidate) {
   return (CANDIDATE_ORDER[candidate.status] ?? 2) * 2 + (candidate.mappable ? 0 : 1);
 }
 
-export function submissionToCandidate(row, { work, matchedBy = MATCHED_BY.id } = {}) {
-  const name = String(row?.place_name ?? "").trim();
+export function submissionToCandidate(source, { work, matchedBy = MATCHED_BY.id } = {}) {
+  const name = displayPlaceName(source?.place_name);
   if (!name) return null;
+  const row = { ...source, place_name: name };
 
   const labels = SOURCE_LABELS[row?.source_kind] ?? { title: "Source record", who: "an external source" };
   const lat = finiteOrNull(row?.lat);
