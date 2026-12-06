@@ -32,6 +32,7 @@ import { STATUS, VERIFY_THRESHOLD, combineSignals } from "./place-review.mjs";
 import { isRefusedSource } from "./submission-places.mjs";
 import { finiteOrNull } from "./numbers.mjs";
 import { isVaguePlaceName } from "./vague-place-name.mjs";
+import { PHOTO_CREDIT_NAME } from "./place-display-name.mjs";
 
 export { STATUS };
 
@@ -50,7 +51,8 @@ const NOT_A_PLACE = new Set([
 ]);
 
 // A photo credit that landed in the name column: "Wikipedia / David Leigh Ellis".
-const CREDIT_ONLY = /^(wikipedia|wikimedia|photograph|photo|image|courtesy)\s*[/|:]/i;
+// The pattern is shared with the name a candidate is printed under.
+const CREDIT_ONLY = PHOTO_CREDIT_NAME;
 
 // A caption is not a name. Two markers, both taken from the live rows:
 //   "John Wick Chapter 2 location: … : Antica Libreria Cascianelli, Rome | Photograph: Alamy"

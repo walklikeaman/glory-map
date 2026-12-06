@@ -28,6 +28,7 @@ import { finiteOrNull } from "./numbers.mjs";
 import { studioLotAt } from "./studio-lots.mjs";
 import { statesSomething } from "./submission-review.mjs";
 import { isVaguePlaceName } from "./vague-place-name.mjs";
+import { displayPlaceName } from "./place-display-name.mjs";
 
 // What the graph is told about where the point came from.
 //
@@ -64,7 +65,9 @@ export function positionOf(row) {
 // rows.
 export function bestName(rows) {
   const names = rows
-    .map((row) => String(row?.place_name ?? "").trim())
+    // The printed form: a lower-case address gets its capitals back before it becomes a
+    // place's name, and a photo credit never becomes one.
+    .map((row) => displayPlaceName(row?.place_name))
     // Shortest would otherwise pick "Bridge" over "Van Buren Street Bridge".
     .filter((name) => name && !isVaguePlaceName(name))
     .sort((a, b) => a.length - b.length || a.localeCompare(b));

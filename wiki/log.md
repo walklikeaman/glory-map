@@ -16,6 +16,15 @@ Tip: `grep "^## \[" log.md | head -20` shows recent activity.
 
 ---
 
+## [2026-12-06] update | Lower-case place names get their capitals back
+**Object**: new `app/lib/place-display-name.mjs`; used in `submission-places.mjs` (work card + map candidates), `map-points.mjs` (candidate pins), `api/trip/tour`, `promote-submission.mjs` (`bestName`) and `submission-review.mjs` (shared credit pattern).
+**Scenario**: 113 queue rows (mostly reelstreets, movielocations) store names in lower case, e.g. "2 rue françois ier, 75008 paris"; 11 of them were already promoted to `places` that way (The Crown's Paris stops). Some lower-case "names" are photo credits: "wikimedia / timsdad", "flickr / paul_si", "istockphoto/espeascod".
+**Decisions**:
+- Only names with no capital letter at all are re-cased; anything with a capital stays as the source wrote it ("McDonald's", "IJsselmeer", "rue de Rivoli"). Articles/prepositions stay small inside a name, roman numerals go upper ("Pont Alexandre III"), a comma starts a new part ("…, La Défense").
+- Photo credits (now also flickr, istockphoto, shutterstock, alamy, getty, unsplash) are not places: no name, the row is not shown, and moderation rejects them as `photo_credit_not_a_place`.
+- Promotion picks the printed form, so new places are born with capitals. The 11 existing places were renamed in the DB (PATCH by id+old name; before-snapshot in project files `glorymap-backfill/2026-12-06-place-names/`).
+**Outcome**: ✅ The Crown's work page lists "Cours la Reine, 75008 Paris" etc. at 1440 and 390 px; 2335 tests green.
+
 ## [2026-12-05] update | "Known for" names the picked work
 **Object**: `pickedWorkNotable` in `app/lib/notable-here.mjs`, the "Known for" block in `SceneMapApp.jsx`.
 **Scenario**: QA bug (03.11, top open QA line)

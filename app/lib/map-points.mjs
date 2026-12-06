@@ -9,6 +9,7 @@
 import { studioLotAt } from "./studio-lots.mjs";
 import { hasValidCoordinate, MAP_THRESHOLD } from "./grounding.mjs";
 import { isPinnable } from "./place-grade.mjs";
+import { displayPlaceName } from "./place-display-name.mjs";
 
 // Below this zoom the database returns grid clusters instead of individual places.
 export const CLUSTER_BELOW_ZOOM = 12;
@@ -189,7 +190,8 @@ function candidateFeature(row) {
     geometry: { type: "Point", coordinates: [row.lng, row.lat] },
     properties: {
       candidate: true,
-      name: row.place_name,
+      // Lower-case addresses get their capitals back ("cours la reine, 75008 paris").
+      name: displayPlaceName(row.place_name),
       name_original: row.place_name_original ?? null,
       area_hint: row.area_hint ?? null,
       // Two different numbers, and a point where one film was shot twice is not a point
@@ -222,7 +224,7 @@ function candidateClusterFeature(row) {
       // cannot tell "one series with 87 pins" from "87 films", and in Los Angeles the
       // busiest cell is 163 films.
       work_count: row.work_count ?? 0,
-      sample_name: row.sample_name ?? null,
+      sample_name: displayPlaceName(row.sample_name),
     },
   };
 }
@@ -230,6 +232,8 @@ function candidateClusterFeature(row) {
 export function candidateFeatures(query, rows) {
   return (Array.isArray(rows) ? rows : [])
     .filter((row) => hasValidCoordinate(numeric(row?.lat), numeric(row?.lng)))
+    // A point named after a photo credit ("flickr / paul_si") is not a place.
+    .filter((row) => query.clustered || displayPlaceName(row?.place_name))
     .map((row) => (query.clustered ? candidateClusterFeature(row) : candidateFeature(row)));
 }
 
