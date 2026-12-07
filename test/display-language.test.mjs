@@ -221,3 +221,48 @@ test("a translated note keeps its original for the card's Show original", () => 
   assert.equal(row.films[0].note, "Most of the film was shot in Israel");
   assert.equal(row.films[0].note_original, "מרבית צילומי הסרט נעשו בישראל");
 });
+
+test("an entity with no English label falls back to the Latin label most languages share", async () => {
+  const { englishLabel, labelsFromBindings, labelsQuery } = await import("../app/lib/display-language.mjs");
+  // Q2970710 as Wikidata held it on 07.12: no en, no mul.
+  const sonnay = {
+    ca: "castell de Sonnay", de: "Château de Sonnay", es: "Castillo de Sonnay",
+    fr: "château de Sonnay", ga: "château de Sonnay", ru: "замок де Сонне", uk: "Шато де Сонне",
+  };
+  assert.equal(englishLabel(sonnay), "Château de Sonnay");
+  assert.equal(englishLabel({ ...sonnay, en: "Sonnay Castle" }), "Sonnay Castle");
+  assert.equal(englishLabel({ mul: { value: "Berlin" }, ru: { value: "Берлин" } }), "Berlin");
+  assert.equal(englishLabel({ ru: "замок", uk: "замок" }), null);
+  assert.equal(englishLabel(null), null);
+
+  assert.match(labelsQuery(["Q2970710", "nope"]), /VALUES \?item \{ wd:Q2970710 \}/);
+  assert.equal(labelsQuery(["nope"]), null);
+  const labels = labelsFromBindings([
+    { item: { value: "http://www.wikidata.org/entity/Q2970710" }, label: { "xml:lang": "fr", value: "château de Sonnay" } },
+    { item: { value: "http://www.wikidata.org/entity/Q2970710" }, label: { "xml:lang": "ru", value: "замок де Сонне" } },
+  ]);
+  assert.deepEqual(labels.get("Q2970710"), { fr: "château de Sonnay", ru: "замок де Сонне" });
+});
+
+test("a search hit with no English label can still name the place", async () => {
+  const { englishNameFromWikidata } = await import("../app/lib/display-language.mjs");
+  const hits = [{ id: "Q2970710" }];
+  const entities = { Q2970710: {
+    labels: { ru: { value: "замок де Сонне" }, de: { value: "Château de Sonnay" } },
+    claims: { P625: [{ mainsnak: { datavalue: { value: { latitude: 47.2, longitude: 0.3 } } } }] },
+  } };
+  assert.deepEqual(englishNameFromWikidata("замок де Сонне", { lat: 47.2, lng: 0.3 }, hits, entities), { english: "Château de Sonnay", id: "Q2970710" });
+});
+
+test("a work card place leads with its English name and keeps the original", async () => {
+  const { textKey, withEnglishName } = await import("../app/lib/display-language.mjs");
+  const english = new Map([[textKey("замок де Сонне"), "Château de Sonnay"]]);
+  const place = { name: "замок де Сонне", sentence: "Emily in Paris was filmed at замок де Сонне." };
+  assert.deepEqual(withEnglishName(place, english), {
+    name: "Château de Sonnay",
+    name_original: "замок де Сонне",
+    sentence: "Emily in Paris was filmed at Château de Sonnay.",
+  });
+  assert.equal(withEnglishName({ name: "Ely Cathedral" }, english).name, "Ely Cathedral");
+  assert.equal(withEnglishName({ name: "дом" }, english).name, "дом");
+});
