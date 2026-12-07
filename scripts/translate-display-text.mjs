@@ -17,9 +17,9 @@ import process from "node:process";
 import { z } from "zod";
 
 import {
-  bracketedEnglish, englishNameFromWikidata, needsEnglish, searchLanguage, servedNote, textKey,
+  bracketedEnglish, englishLabel, englishNameFromWikidata, labelsQuery, labelsFromBindings, needsEnglish, searchLanguage, servedNote, textKey,
 } from "../app/lib/display-language.mjs";
-import { CONTACT_USER_AGENT } from "../app/lib/user-agent.mjs";
+import { CONTACT_USER_AGENT, WIKIDATA_SPARQL } from "../app/lib/user-agent.mjs";
 import { createModelClient, parseStructured, TIERS } from "../app/lib/model-client.mjs";
 
 const args = process.argv.slice(2);
@@ -65,13 +65,13 @@ const queue = await readAll(
   "location_submissions?select=place_name,source_sentence,lat,lng"
   + "&lat=not.is.null&place_id=is.null&status=neq.rejected&order=id.asc",
 );
-const places = await readAll("places?select=name,lat,lng&order=id.asc");
+const places = await readAll("places?select=name,lat,lng,wikidata_id&order=id.asc");
 
 // A name keeps the first pin it was seen at, which is where Wikidata must agree it is.
 const wanted = new Map();
 const want = (text, kind, row) => {
   if (needsEnglish(text) && !wanted.has(textKey(text))) {
-    wanted.set(textKey(text), { text, kind, at: { lat: row.lat, lng: row.lng } });
+    wanted.set(textKey(text), { text, kind, at: { lat: row.lat, lng: row.lng }, qid: row.wikidata_id ?? null });
   }
 };
 for (const row of queue.filter(inBox)) {
@@ -99,9 +99,28 @@ async function wikidata(params) {
   return response.json();
 }
 
+// A place that already carries its Q-id is read by that id, never searched for: the
+// search can only find it by its English label, and the names left over are exactly the
+// ones whose entity has none ("замок де Сонне", Q2970710). SPARQL, in batches of 100.
+const byQid = new Map();
+const withQid = todo.filter(([, entry]) => entry.kind === "place name" && /^Q\d+$/.test(entry.qid ?? ""));
+for (let start = 0; start < withQid.length; start += 100) {
+  const ids = withQid.slice(start, start + 100).map(([, entry]) => entry.qid);
+  const response = await fetch(`${WIKIDATA_SPARQL}?${new URLSearchParams({ query: labelsQuery(ids) })}`, {
+    headers: { "User-Agent": CONTACT_USER_AGENT, Accept: "application/sparql-results+json" },
+  });
+  if (!response.ok) throw new Error(`wikidata sparql ${response.status}`);
+  for (const [qid, labels] of labelsFromBindings((await response.json())?.results?.bindings)) byQid.set(qid, labels);
+}
+
 let unmatched = 0;
 for (const [md5, item] of todo.filter(([, entry]) => entry.kind === "place name")) {
   const lang = searchLanguage(item.text);
+  const labelled = item.qid ? englishLabel(byQid.get(item.qid)) : null;
+  if (labelled) {
+    rendered.push({ source_md5: md5, source: item.text, english: labelled, source_lang: lang, method: `wikidata-id:${item.qid}` });
+    continue;
+  }
   const bracketed = bracketedEnglish(item.text);
   if (bracketed) {
     rendered.push({ source_md5: md5, source: item.text, english: bracketed, source_lang: lang, method: "source-bracket" });
@@ -112,7 +131,8 @@ for (const [md5, item] of todo.filter(([, entry]) => entry.kind === "place name"
   const entities = hits.length
     ? (await wikidata({
       action: "wbgetentities", ids: hits.map((hit) => hit.id).join("|"),
-      props: "labels|claims", languages: `${lang}|en`,
+      // Every language: an entity with no English label still has a Latin one to fall back on.
+      props: "labels|claims",
     })).entities
     : {};
   const found = englishNameFromWikidata(item.text, item.at, hits, entities);

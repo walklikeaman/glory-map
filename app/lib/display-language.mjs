@@ -164,6 +164,70 @@ function kmBetween(a, b) {
   return 12_742 * Math.asin(Math.sqrt(h));
 }
 
+// The name an English reader should see for an entity, from its labels (wbgetentities
+// shape `{ fr: { value } }` or plain `{ fr: "…" }`). English first, then `mul` (the
+// label Wikidata keeps for every language at once). An entity can have neither:
+// Q2970710 has a Russian, French, German and Spanish label but no English one, so the map
+// said "замок де Сонне". Then the Latin-script label most languages agree on is used,
+// "Château de Sonnay", with its first letter capitalised, because French writes
+// "château" in lower case mid-sentence and a card title is not mid-sentence. Null when
+// every label is in another script.
+const LABEL_ORDER = ["en", "mul", "en-gb", "en-us", "en-ca"];
+const LATIN_TIE_ORDER = ["fr", "de", "es", "it", "pt", "nl", "ca", "pl", "sv", "da", "nb", "fi", "cs", "ro", "hu", "tr"];
+
+function labelValue(label) {
+  const value = typeof label === "string" ? label : label?.value;
+  return typeof value === "string" && value.trim() ? value.trim() : null;
+}
+
+export function englishLabel(labels) {
+  if (!labels || typeof labels !== "object") return null;
+  for (const lang of LABEL_ORDER) {
+    const value = labelValue(labels[lang]);
+    if (value && !needsEnglish(value)) return value;
+  }
+  const groups = new Map();
+  for (const [lang, label] of Object.entries(labels)) {
+    const value = labelValue(label);
+    if (!value || needsEnglish(value) || !/\p{L}/u.test(value)) continue;
+    const key = value.toLocaleLowerCase("en");
+    const group = groups.get(key) ?? { values: [], langs: [] };
+    group.values.push(value);
+    group.langs.push(lang);
+    groups.set(key, group);
+  }
+  const rankOf = (langs) => Math.min(...langs.map((lang) => {
+    const at = LATIN_TIE_ORDER.indexOf(lang);
+    return at === -1 ? LATIN_TIE_ORDER.length : at;
+  }));
+  const best = [...groups.values()]
+    .sort((a, b) => b.langs.length - a.langs.length || rankOf(a.langs) - rankOf(b.langs))[0];
+  if (!best) return null;
+  const value = best.values.find((item) => /^\p{Lu}/u.test(item)) ?? best.values[0];
+  return value.charAt(0).toLocaleUpperCase("en") + value.slice(1);
+}
+
+// Every label of a set of entities, by Q-id, for a script that already knows the ids.
+export function labelsQuery(qids) {
+  const ids = (Array.isArray(qids) ? qids : []).filter((qid) => /^Q[1-9]\d*$/.test(qid ?? ""));
+  if (!ids.length) return null;
+  return `SELECT ?item ?label WHERE { VALUES ?item { ${ids.map((qid) => `wd:${qid}`).join(" ")} } ?item rdfs:label ?label }`;
+}
+
+// SPARQL bindings → Map(qid → { lang: label }).
+export function labelsFromBindings(bindings) {
+  const out = new Map();
+  for (const binding of Array.isArray(bindings) ? bindings : []) {
+    const qid = /\/(Q\d+)$/.exec(binding?.item?.value ?? "")?.[1];
+    const lang = binding?.label?.["xml:lang"];
+    const value = binding?.label?.value;
+    if (!qid || !lang || typeof value !== "string") continue;
+    if (!out.has(qid)) out.set(qid, {});
+    out.get(qid)[lang] = value;
+  }
+  return out;
+}
+
 // The English label of the search hit that IS this place: it must have a coordinate within
 // `maxKm` of our pin (two Jaffas, two Allenby Streets), and a hit whose own-language label
 // is exactly the name beats one that only matched an alias. `hits` are search results in
@@ -174,7 +238,7 @@ export function englishNameFromWikidata(name, at, hits, entities, { maxKm = 25 }
   const qualified = [];
   for (const [rank, hit] of (Array.isArray(hits) ? hits : []).entries()) {
     const entity = entities?.[hit?.id];
-    const english = entity?.labels?.en?.value?.trim();
+    const english = englishLabel(entity?.labels);
     const value = entity?.claims?.P625?.[0]?.mainsnak?.datavalue?.value;
     if (!english || needsEnglish(english) || !value) continue;
     const km = kmBetween(at, { lat: value.latitude, lng: value.longitude });
@@ -184,4 +248,19 @@ export function englishNameFromWikidata(name, at, hits, entities, { maxKm = 25 }
   }
   qualified.sort((a, b) => Number(b.exact) - Number(a.exact) || a.rank - b.rank);
   return qualified[0] ? { english: qualified[0].english, id: qualified[0].id } : null;
+}
+
+// A place row (work card fact or candidate) with its English name leading, the original
+// kept beside it, and the sentence that quotes the name rewritten to match. Untouched
+// when the name needs no English or none is held.
+export function withEnglishName(place, english) {
+  if (!place || typeof place.name !== "string") return place;
+  const { text, original } = englishFirst(place.name, english);
+  if (!original) return place;
+  return {
+    ...place,
+    name: text,
+    name_original: original,
+    ...(typeof place.sentence === "string" ? { sentence: place.sentence.split(original).join(text) } : {}),
+  };
 }

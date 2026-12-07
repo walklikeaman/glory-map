@@ -16,6 +16,7 @@ import {
   sourceLinks,
 } from "../../lib/work-profile.mjs";
 import { selectWorkCandidates } from "../../lib/submission-places.mjs";
+import { needsEnglish, textKey, withEnglishName } from "../../lib/display-language.mjs";
 import { posterUrlFor, POSTER_SIZES } from "../../lib/work-artwork.mjs";
 import { selectTmdbBackdrops, tmdbImageUrl, tmdbUrlForSurface } from "../../lib/tmdb-images.mjs";
 
@@ -80,6 +81,14 @@ function defaultCreateStore(env) {
     // It replaces a join on work_place_links, which by construction could only ever
     // return facts filed against the work — so "the director lived here" was reachable
     // only by copying it onto every film they made, and nobody did.
+    // English for names written in another script ("замок де Сонне" → "Château de
+    // Sonnay"), the same renderings /api/map/points serves.
+    async loadTranslations(keys) {
+      if (!keys.length) return [];
+      const { data, error } = await client.from("text_translations").select("source_md5, english").in("source_md5", keys);
+      if (error) throw new Error(`translations load failed: ${error.message}`);
+      return data ?? [];
+    },
     async loadPlaces(workId) {
       const { data, error } = await client.rpc("work_facts", { p_work_id: workId });
       if (error) throw new Error(`places load failed: ${error.message}`);
@@ -301,6 +310,18 @@ export function createWorkProfileHandler({
         : place;
     });
 
+    // English names lead. A failed read leaves the names as they are, never the card empty.
+    const candidates = selectWorkCandidates(submissions?.rows ?? submissions, { work });
+    const foreign = [...summarised, ...candidates].map((place) => place?.name).filter(needsEnglish);
+    const english = new Map();
+    if (foreign.length && store.loadTranslations) {
+      try {
+        for (const row of await store.loadTranslations([...new Set(foreign.map(textKey))])) english.set(row.source_md5, row.english);
+      } catch (error) {
+        logError("Work translations failed", { workId: work?.id, message: error?.message });
+      }
+    }
+
     // A card built around a failed read says "no places" about a work that has them.
     // Served once that is a blip; cached publicly for an hour it is an hour of every
     // reader being told the work has nothing — measured on the live check, a blocked
@@ -322,12 +343,12 @@ export function createWorkProfileHandler({
       },
       links: sourceLinks({ ...work, kind: stillsKey.kind, tmdb_id: stillsKey.tmdbId }),
       ratings: profileRatings(ratings),
-      places: summarised,
+      places: summarised.map((place) => withEnglishName(place, english)),
       tally: placeTally(summarised),
       // Kept out of `places` on purpose. A fact has an identity, a subject and a degree
       // of separation; a queue row has none of those, and giving it a distance would put
       // it in a block beside things we checked.
-      candidates: selectWorkCandidates(submissions?.rows ?? submissions, { work }),
+      candidates: candidates.map((place) => withEnglishName(place, english)),
       // What the queue holds, not what this page prints. Without it the card stated its
       // own display cap as a count — "60 unverified candidates" for a work with 62.
       candidates_total: submissions?.total ?? (Array.isArray(submissions) ? submissions.length : 0),

@@ -16,6 +16,15 @@ Tip: `grep "^## \[" log.md | head -20` shows recent activity.
 
 ---
 
+## [2026-12-07] update | Names whose Wikidata entity has no English label
+**Object**: `englishLabel`, `labelsQuery`, `labelsFromBindings`, `withEnglishName` in `app/lib/display-language.mjs`; `scripts/translate-display-text.mjs`; `app/api/work/route.js` (`loadTranslations`).
+**Scenario**: The verified place Q2970710 (Emily in Paris) showed as "замок де Сонне" on the map and the work card. Its entity has ru/uk/fr/de/es/ca/ga labels and no en or mul, so the English-label lookup found nothing.
+**Decisions**:
+- Use the English label first, then `mul`. If neither exists, take the Latin-script label shared by the most languages (ties go to fr, de, es, …), prefer the capitalised spelling and capitalise the first letter. "château de Sonnay" (fr, ga) becomes "Château de Sonnay". This is still Wikidata's own name for the place, not a translation (Nikita 07.11: «не переводи»).
+- A place that carries a Q-id is read by that id over SPARQL in batches of 100 (method `wikidata-id:Q…`). It is never searched for, because search can only find an entity by its English label.
+- `/api/work`, and with it `/work/<slug>`, now reads `text_translations` the same way `/api/map/points` does. Places and candidates lead with the English name, and `name_original` keeps the original script. If the translations read fails, the card shows the original names; it does not fail.
+**Outcome**: ✅ 1 rendering written. The map and the Emily in Paris page now say "Château de Sonnay" (checked at 1440 px and 390 px). A full dry run stopped at 45 queue names because the Wikidata API (wbsearchentities) returns 429 from the cloud proxy, so the next run of the script picks those up.
+
 ## [2026-12-06] update | City reads use a narrow point table (cold timeouts)
 
 Nikita approved (06.12). Migration `20261206190000_city_reads_use_a_narrow_point_table.sql`,
