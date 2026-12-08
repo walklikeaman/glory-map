@@ -18,7 +18,9 @@
 // shooting on the same street is a real thing, but it is not evidence about
 // either film's claim.
 
-import { namesMatch, normalizePlaceName } from "./place-dedup.mjs";
+import { metresApart, namesMatch, normalizePlaceName } from "./place-dedup.mjs";
+import { appearsAsName } from "./plot-order.mjs";
+import { isGenericPhrase } from "./vague-place-name.mjs";
 
 // A source's own pin is worth more than a borrowed one, and moviemaps is the
 // only scrape that measures its own. Ordering decides which row donates.
@@ -35,12 +37,44 @@ export function hasPoint(row) {
 // that match are near-identical by place-dedup's rule, so ordering cannot
 // meaningfully change the partition, and the alternative — all-pairs closure —
 // would let A~B and B~C drag together an A and C that do not match.
+// Two sources often name the same spot differently. Measured 08.12 on Stranger Things:
+// moviemaps files "Emory University Hospital Smyrna", 'Appears as "Hawkins Memorial
+// Hospital"', and web research files "Hawkins Memorial Hospital (Emory University
+// Hospital Smyrna)", 173 m away on the same campus. The full names never match, so
+// neither row counted the other. A row is also known by the name in its trailing
+// brackets, the name before them, and what a guide says it appears as; a vague one
+// ("Street", "Parking Lot") or a lower-case description is never used.
+export const ALIAS_MATCH_M = 300;
+
+export function placeAliases(row) {
+  const name = String(row?.place_name ?? "").trim();
+  const aliases = [name];
+  const bracket = /^(.*?)\s*\(([^()]+)\)\s*$/u.exec(name);
+  if (bracket) aliases.push(bracket[1], bracket[2]);
+  aliases.push(appearsAsName(row?.source_sentence));
+  return [...new Set(aliases.map((alias) => String(alias ?? "").trim()))]
+    // A bracket that describes rather than names — "(parking lot)", "(exterior)",
+    // "(girls' house)" — starts in lower case, and is not a name for anything.
+    .filter((alias) => /^[\p{Lu}\p{N}]/u.test(alias) && normalizePlaceName(alias) && !isGenericPhrase(alias));
+}
+
+// The same place? By the full name, as before, anywhere. By any other name only when both
+// rows carry a point and the points are within ALIAS_MATCH_M: a fictional "Police Station"
+// is a name for many buildings, and only the coordinate says it is this one.
+export function samePlace(left, right) {
+  if (namesMatch(left?.place_name, right?.place_name)) return true;
+  const metres = metresApart(left, right);
+  if (metres === null || metres > ALIAS_MATCH_M) return false;
+  const theirs = placeAliases(right);
+  return placeAliases(left).some((alias) => theirs.some((other) => namesMatch(alias, other)));
+}
+
 export function clusterByPlace(rows) {
   const clusters = [];
   for (const row of rows ?? []) {
     if (!normalizePlaceName(row?.place_name)) continue;
     const found = clusters.find((cluster) =>
-      cluster.some((member) => namesMatch(member.place_name, row.place_name)));
+      cluster.some((member) => samePlace(member, row)));
     if (found) found.push(row);
     else clusters.push([row]);
   }

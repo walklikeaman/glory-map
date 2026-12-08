@@ -37,3 +37,14 @@ export function isVaguePlaceName(name) {
   const text = String(name ?? "").trim().toLowerCase();
   return /^[\p{L}]+$/u.test(text) && GENERIC_WORDS.has(text);
 }
+
+// Stricter, for a SECOND name a row is matched by (cross-source.mjs), never for the name
+// it is stored under: every word is a common noun or a filler word, so "Parking Lot" or
+// "The Old House" names a kind of place. "Park Lane" still passes isVaguePlaceName as a
+// stored name; as a match key between two sources it is too common to be evidence.
+const FILLER_WORDS = new Set(["the", "a", "an", "of", "old", "new", "main", "parking", "lot", "front", "back", "rear"]);
+
+export function isGenericPhrase(name) {
+  const words = String(name ?? "").toLowerCase().split(/[^\p{L}\p{N}']+/u).filter(Boolean);
+  return words.length > 0 && words.every((word) => GENERIC_WORDS.has(word) || FILLER_WORDS.has(word));
+}

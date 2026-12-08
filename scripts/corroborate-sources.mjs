@@ -40,7 +40,7 @@ async function main() {
   let read = 0;
   for (let from = 0; ; from += 1000) {
     const { data, error } = await db.from("location_submissions")
-      .select("id, work_id, source_kind, place_name, lat, lng, corroborated_by")
+      .select("id, work_id, source_kind, place_name, source_sentence, lat, lng, corroborated_by")
       .range(from, from + 999);
     if (error) throw new Error(error.message);
     if (!data.length) break;
