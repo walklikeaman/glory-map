@@ -16,6 +16,14 @@ Tip: `grep "^## \[" log.md | head -20` shows recent activity.
 
 ---
 
+## [2026-12-08] update | Two sources naming one spot differently now corroborate each other
+**Object**: `placeAliases`, `samePlace`, `ALIAS_MATCH_M` in `app/lib/cross-source.mjs`; `isGenericPhrase` in `app/lib/vague-place-name.mjs`; `scripts/corroborate-sources.mjs` (now reads `source_sentence`).
+**Scenario**: TASKS asked for a second source for GoT (118 pending moviemaps rows) and Stranger Things (74). Wikidata has none to give: P915 on GoT, its seasons and episodes lists 19 entities, mostly countries, and no place item points back at either series. But our own sources already agree more often than the matcher sees: moviemaps files "Emory University Hospital Smyrna" ('Appears as "Hawkins Memorial Hospital"') and web research files "Hawkins Memorial Hospital (Emory University Hospital Smyrna)" 173 m away.
+**Decisions**:
+- A row is also known by its trailing-bracket part, the name before the bracket, and its "Appears as" name. Matching on any of those counts only when both rows have points within 300 m. Hopper's Trailer at 550 m stays apart. The full-name match is unchanged and still works without points.
+- Aliases that describe rather than name are never used: lower-case brackets ("(parking lot)", "(exterior)") and phrases made only of common nouns ("Parking Lot", "The Old House"). Those are filtered by `isGenericPhrase`, which applies only to these match keys, never to stored names.
+**Outcome**: ✅ Dry run against the live queue (81,198 rows): 553 rows gain a corroboration, and 467 pending rows would pass review (192 moviemaps, mostly web_research otherwise). Stranger Things gains 6 and GoT 0, because GoT's web research rows carry no points. Nothing was written yet: `corroborate-sources.mjs` has to run, and then the nightly moderation verifies the rows.
+
 ## [2026-12-07] update | Names whose Wikidata entity has no English label
 **Object**: `englishLabel`, `labelsQuery`, `labelsFromBindings`, `withEnglishName` in `app/lib/display-language.mjs`; `scripts/translate-display-text.mjs`; `app/api/work/route.js` (`loadTranslations`).
 **Scenario**: The verified place Q2970710 (Emily in Paris) showed as "замок де Сонне" on the map and the work card. Its entity has ru/uk/fr/de/es/ca/ga labels and no en or mul, so the English-label lookup found nothing.

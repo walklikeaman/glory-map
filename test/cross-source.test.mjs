@@ -82,3 +82,39 @@ test("a whole work resolves to one update list", () => {
   assert.equal(updates.length, 3);
   assert.ok(updates.every((u) => u.corroborated_by.length >= 1));
 });
+
+test("the same spot under two names agrees when the points are close", async () => {
+  const { corroborateWork, placeAliases, samePlace } = await import("../app/lib/cross-source.mjs");
+  // Stranger Things, as the two sources filed it (08.12): 173 m apart on one campus.
+  const guide = {
+    id: "g", source_kind: "moviemaps", place_name: "Emory University Hospital Smyrna",
+    source_sentence: 'Appears as "Hawkins Memorial Hospital". Joyce visits Will.', lat: 33.8579264358, lng: -84.5130189,
+  };
+  const research = {
+    id: "w", source_kind: "web_research", place_name: "Hawkins Memorial Hospital (Emory University Hospital Smyrna)",
+    lat: 33.8569246, lng: -84.5144566,
+  };
+  assert.deepEqual(placeAliases(research), [
+    "Hawkins Memorial Hospital (Emory University Hospital Smyrna)", "Hawkins Memorial Hospital", "Emory University Hospital Smyrna",
+  ]);
+  assert.equal(samePlace(guide, research), true);
+  assert.deepEqual(corroborateWork([guide, research]).map((update) => update.id).sort(), ["g", "w"]);
+
+  // The in-story name of one row is the real name of the other.
+  const creel = { id: "c", source_kind: "web_research", place_name: "Creel House", lat: 34.241, lng: -85.163 };
+  const claremont = { id: "m", source_kind: "moviemaps", place_name: "The Claremont House", source_sentence: 'Appears as "Creel House".', lat: 34.2405, lng: -85.1631 };
+  assert.equal(samePlace(creel, claremont), true);
+});
+
+test("a second name needs a point nearby, and a description is not a name", async () => {
+  const { placeAliases, samePlace } = await import("../app/lib/cross-source.mjs");
+  const trailer = { source_kind: "web_research", place_name: "Hopper's Trailer", lat: 33.692, lng: -84.518 };
+  const lake = { source_kind: "moviemaps", place_name: "Lake off Daniel Road Southwest", source_sentence: "Appears as \"Hopper's Trailer\".", lat: 33.687, lng: -84.519 };
+  assert.equal(samePlace(trailer, lake), false, "550 m apart");
+  assert.equal(samePlace(trailer, { ...lake, lat: null, lng: null }), false, "no point to check");
+
+  assert.deepEqual(placeAliases({ place_name: "219 South Rampart Street (parking lot)" }), ["219 South Rampart Street (parking lot)", "219 South Rampart Street"]);
+  assert.deepEqual(placeAliases({ place_name: "Lot", source_sentence: 'Appears as "Parking Lot".' }), []);
+  // The full name still matches anywhere, as before.
+  assert.equal(samePlace({ place_name: "The Bradbury Building" }, { place_name: "Bradbury Building" }), true);
+});
