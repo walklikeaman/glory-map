@@ -6,6 +6,7 @@
 //   node --env-file=.env.local scripts/geocode-addresses.mjs --source web_research --write
 //   node --env-file=.env.local scripts/geocode-addresses.mjs --source reelstreets --limit 2000 --write
 //   node --env-file=.env.local scripts/geocode-addresses.mjs --source web_research --retry --write
+//   ... --source web_research --retry --work <work uuid> --write     # one work only
 //
 // Nominatim allows one request a second, so 2,000 rows is about an hour. A row that found
 // nothing is marked `geocode_reason = nominatim_tried_<why>` and skipped on later runs:
@@ -29,6 +30,8 @@ const SOURCE = arg("source", "web_research");
 const LIMIT = Number(arg("limit", 0)) || 0;
 const WRITE = argv.includes("--write");
 const RETRY = argv.includes("--retry");
+// One work's rows only, by our id: to re-ask a single series after the queries change.
+const WORK = arg("work");
 const TRIED = "nominatim_tried_";
 const AGENT = "GloryMapBot/0.1 (+https://github.com/walklikeaman/glory-map; contact via repo issues)";
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -79,6 +82,7 @@ async function main() {
     let query = db.from("location_submissions")
       .select("id, place_name, area_hint, geocode_reason")
       .eq("source_kind", SOURCE).is("lat", null).not("area_hint", "is", null).neq("status", "rejected");
+    if (WORK) query = query.eq("work_id", WORK);
     if (after) query = query.gt("id", after);
     const { data, error } = await query.order("id").limit(1000);
     if (error) throw new Error(error.message);

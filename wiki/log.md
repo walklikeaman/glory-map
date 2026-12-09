@@ -16,6 +16,14 @@ Tip: `grep "^## \[" log.md | head -20` shows recent activity.
 
 ---
 
+## [2026-12-09] update | Prose area hints get fallback geocoding; corroboration read every row
+**Object**: `queriesFor` in `app/lib/nominatim.mjs`; `scripts/geocode-addresses.mjs` (`--work`); `scripts/corroborate-sources.mjs` (ordered paging).
+**Scenario**: GoT's web research rows had no points, so yesterday's alias matching could not use them. 9 of 12 had been tried and refused, because web research writes the area as prose followed by city and country ("Near Lake Mývatn, northern Iceland, Mývatn, Iceland") and Nominatim finds nothing for the whole string.
+**Decisions**:
+- After the existing queries, also try the name with only the last two hint parts, then the name without a trailing landform word (cave, glacier, island, lake, …, closed list), then the name with only the country. Rows with an address hint never get the country-only query, because there the name is a caption ("Jesse Pinkman's house").
+- `corroborate-sources.mjs` read 81k rows in offset pages with no `order`, so Postgres was free to repeat some rows and skip others. The freshly placed Mdina Gate was never read. It now orders by id.
+**Outcome**: ✅ GoT: 5 of 10 rows placed (Mdina Gate, Azure Window, Grjótagjá, Snæfellsjökull, Vatnajökull). Stranger Things: 1 of 4. The ordered corroboration rerun updated 2,065 rows, against 1,571 for the unordered run 20 minutes earlier, so earlier runs had silently missed rows. Mdina Gate and Azure Window (web research) are now corroborated by moviemaps. GoT's 118 pending moviemaps rows are still single-source.
+
 ## [2026-12-08] update | Two sources naming one spot differently now corroborate each other
 **Object**: `placeAliases`, `samePlace`, `ALIAS_MATCH_M` in `app/lib/cross-source.mjs`; `isGenericPhrase` in `app/lib/vague-place-name.mjs`; `scripts/corroborate-sources.mjs` (now reads `source_sentence`).
 **Scenario**: TASKS asked for a second source for GoT (118 pending moviemaps rows) and Stranger Things (74). Wikidata has none to give: P915 on GoT, its seasons and episodes lists 19 entities, mostly countries, and no place item points back at either series. But our own sources already agree more often than the matcher sees: moviemaps files "Emory University Hospital Smyrna" ('Appears as "Hawkins Memorial Hospital"') and web research files "Hawkins Memorial Hospital (Emory University Hospital Smyrna)" 173 m away.

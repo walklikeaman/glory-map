@@ -21,6 +21,11 @@ const AREA_TYPES = new Set([
   "quarter", "neighbourhood", "postcode", "island", "archipelago", "continent",
 ]);
 
+const NATURE_WORDS = new Set([
+  "cave", "caves", "glacier", "island", "lake", "waterfall", "falls", "beach", "bay",
+  "canyon", "gorge", "volcano", "crater", "desert", "valley", "cliff", "cliffs", "peninsula",
+]);
+
 function clean(value) {
   return String(value ?? "").replace(/\s+/g, " ").trim();
 }
@@ -41,6 +46,24 @@ export function queriesFor(row) {
   const queries = [];
   if (hasAddress) queries.push(hint);
   if (name && around) queries.push(`${name}, ${around}`);
+  // Web research writes the area as prose and then the city and country: "Near Lake
+  // Mývatn, northern Iceland, Mývatn, Iceland". Nominatim finds nothing for the whole of
+  // that, and finds Grjótagjá for the name with only the last two parts (08.12: 9 of
+  // Game of Thrones' 12 researched places had no point for this reason). A name that ends
+  // in a lower-case kind of landform ("Grjótagjá cave", "Snæfellsjökull glacier") is also
+  // asked without it, since OpenStreetMap names the cave, not "the cave". Only landforms:
+  // "Jesse Pinkman's house" without "house" is nobody's name.
+  const tail = parts.slice(-2).join(", ");
+  if (name && parts.length > 2) queries.push(`${name}, ${tail}`);
+  const words = name.split(" ");
+  if (words.length > 1 && NATURE_WORDS.has(words.at(-1)) && tail) {
+    queries.push(`${words.slice(0, -1).join(" ")}, ${tail}`);
+  }
+  // Last, the name in its country alone: "Mývatn" is the lake, and OpenStreetMap files
+  // Grjótagjá under Skútustaðahreppur, so the city part can be the thing that misses.
+  const country = parts.at(-1);
+  const core = words.length > 1 && NATURE_WORDS.has(words.at(-1)) ? words.slice(0, -1).join(" ") : name;
+  if (!hasAddress && core && country && parts.length > 2) queries.push(`${core}, ${country}`);
   return [...new Set(queries)];
 }
 
