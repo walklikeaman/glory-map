@@ -37,3 +37,22 @@ test("the patch names its source and licence", () => {
   assert.equal(patch.geocode_license, "ODbL-1.0");
   assert.equal(patch.geocode_reason, "nominatim_first_query_building");
 });
+
+test("prose in the area hint falls back to the city and country", () => {
+  assert.deepEqual(queriesFor({
+    place_name: "Grjótagjá cave",
+    area_hint: "Near Lake Mývatn, northern Iceland, Mývatn, Iceland",
+  }), [
+    "Grjótagjá cave, Near Lake Mývatn, northern Iceland, Mývatn, Iceland",
+    "Grjótagjá cave, Mývatn, Iceland",
+    "Grjótagjá, Mývatn, Iceland",
+    "Grjótagjá, Iceland",
+  ]);
+  assert.deepEqual(queriesFor({ place_name: "Mdina Gate (King's Landing gate)", area_hint: "Mdina, Malta, Mdina, Malta" }), [
+    "Mdina Gate, Mdina, Malta, Mdina, Malta",
+    "Mdina Gate, Mdina, Malta",
+    "Mdina Gate, Malta",
+  ]);
+  // Two parts are already city and country: nothing more to try.
+  assert.deepEqual(queriesFor({ place_name: "Lokrum Island", area_hint: "Dubrovnik, Croatia" }), ["Lokrum Island, Dubrovnik, Croatia"]);
+});

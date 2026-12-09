@@ -41,6 +41,10 @@ async function main() {
   for (let from = 0; ; from += 1000) {
     const { data, error } = await db.from("location_submissions")
       .select("id, work_id, source_kind, place_name, source_sentence, lat, lng, corroborated_by")
+      // Offset pages need a fixed order. Without one Postgres may return the same row on
+      // two pages and skip another (09.12: GoT's freshly placed Mdina Gate was never read,
+      // so it never met the moviemaps row 30 m away).
+      .order("id")
       .range(from, from + 999);
     if (error) throw new Error(error.message);
     if (!data.length) break;
