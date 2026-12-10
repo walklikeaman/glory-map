@@ -56,3 +56,13 @@ test("the city queue puts the most widely known work first and names its cities"
   assert.deepEqual(queue[0].cities, ["Florence", "Rome"]);
   assert.deepEqual(queue[1].cities, []);
 });
+
+test("capital queues interleave: every capital's first work before anyone's second", async () => {
+  const { roundRobinQueue } = await import("../app/lib/country-works.mjs");
+  const jakarta = [{ wikidata_id: "Q1" }, { wikidata_id: "Q2" }, { wikidata_id: "Q3" }];
+  const riyadh = [{ wikidata_id: "Q9" }];
+  const accra = [{ wikidata_id: "Q2" }, { wikidata_id: "Q7" }];
+  assert.deepEqual(roundRobinQueue([jakarta, riyadh, accra]).map((work) => work.wikidata_id), ["Q1", "Q9", "Q2", "Q7", "Q3"]);
+  assert.deepEqual(roundRobinQueue([]), []);
+  assert.deepEqual(roundRobinQueue([null, [{}]]), []);
+});

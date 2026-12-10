@@ -5,6 +5,12 @@
 //
 //   node --env-file=.env.local scripts/ingest-city-works.mjs --country Q38 --cities 10 --dry-run
 //   node --env-file=.env.local scripts/ingest-city-works.mjs --country Q38 --cities 100 --write
+//   node --env-file=.env.local scripts/ingest-city-works.mjs --country Q252 --capital --write
+//
+// `--capital` takes only the country's capital (P36), not its biggest cities, and keeps its
+// queue under cities/capitals/ so the country's full city pass later is not overwritten.
+// 10.12: 105 of 197 capitals had no work within 20 km — Jakarta, Riyadh, Tallinn, most of
+// Africa — and the country-by-country city pass reaches them in months.
 //
 // Nikita, 2026-11-19: "take each country's top-100 cities, see which films were shot
 // there, and work through them in batches". For each of the N most populous cities:
@@ -39,7 +45,8 @@ const COUNTRY = arg("country");
 const CITIES = Number(arg("cities", 100)) || 100;
 const LIMIT = Number(arg("limit", 0)) || null;
 const WRITE = argv.includes("--write");
-const DIR = arg("dir", "/mnt/project-files/glorymap-research/cities/");
+const CAPITAL = argv.includes("--capital");
+const DIR = arg("dir", CAPITAL ? "/mnt/project-files/glorymap-research/cities/capitals/" : "/mnt/project-files/glorymap-research/cities/");
 const SPARQL = "https://query.wikidata.org/sparql";
 const AGENT = "GloryMapBot/0.1 (+https://github.com/walklikeaman/glory-map; contact via repo issues)";
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -78,6 +85,18 @@ const TOP_CITIES = (country, limit, [target, path]) => `SELECT ?city ?cityLabel 
   } GROUP BY ?city ORDER BY DESC(?pop) LIMIT ${limit} }
   SERVICE wikibase:label { bd:serviceParam wikibase:language "en,mul". }
 }`;
+
+// The capital, in the same shape as a top-cities row. A country can name two (Bolivia:
+// Sucre and La Paz); both are kept. Population is optional here: Ngerulmud has none.
+const CAPITALS = (country) => `SELECT ?city ?cityLabel (MAX(?p) AS ?pop) WHERE {
+  wd:${country} wdt:P36 ?city .
+  OPTIONAL { ?city wdt:P1082 ?p }
+  SERVICE wikibase:label { bd:serviceParam wikibase:language "en,mul". }
+} GROUP BY ?city ?cityLabel`;
+
+async function capitalsOf(country) {
+  return (await sparql(CAPITALS(country))).map((row) => ({ ...row, pop: row.pop ?? { value: "0" } }));
+}
 
 async function topCities(country, limit) {
   const byCity = new Map();
@@ -140,7 +159,7 @@ async function heldIds(db) {
 }
 
 async function main() {
-  const cities = await topCities(COUNTRY, CITIES);
+  const cities = CAPITAL ? await capitalsOf(COUNTRY) : await topCities(COUNTRY, CITIES);
   console.log(`${cities.length} cities of ${COUNTRY}, ${cities[0]?.cityLabel.value ?? "none"} first`);
   const citiesByWork = new Map();
   for (const city of cities) {
