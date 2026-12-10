@@ -121,3 +121,23 @@ export function cityQueue(rows, citiesByWork, sitelinksByWork) {
     }))
     .sort((a, b) => b.sitelinks - a.sitelinks || a.title.localeCompare(b.title));
 }
+
+// Many small queues → one, taking each queue's best-known work before anybody's second.
+// For the capitals pass (10.12): a $5 night spent on Jakarta's top twenty would leave
+// Riyadh, Tallinn and Accra exactly as empty as before; one work each reaches seventy.
+// A work two capitals both name is kept once, where it first comes up.
+export function roundRobinQueue(queues) {
+  const lists = (Array.isArray(queues) ? queues : []).map((queue) => (Array.isArray(queue) ? queue : []));
+  const seen = new Set();
+  const out = [];
+  const longest = Math.max(0, ...lists.map((list) => list.length));
+  for (let rank = 0; rank < longest; rank += 1) {
+    for (const list of lists) {
+      const work = list[rank];
+      if (!work?.wikidata_id || seen.has(work.wikidata_id)) continue;
+      seen.add(work.wikidata_id);
+      out.push(work);
+    }
+  }
+  return out;
+}

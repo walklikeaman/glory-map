@@ -16,6 +16,14 @@ Tip: `grep "^## \[" log.md | head -20` shows recent activity.
 
 ---
 
+## [2026-12-10] update | Empty world capitals: Wikidata ingest + round-robin web research
+**Object**: `scripts/ingest-city-works.mjs` (`--capital`), `roundRobinQueue` in `app/lib/country-works.mjs`, new `scripts/capital-queue.mjs`, `test/country-works.test.mjs`.
+**Scenario**: A fresh audit (works within 20 km of each capital) found 105 of 197 capitals with no works at all, 47 with 1–4.
+**Decisions**:
+- `--capital` reads the country's capital (P36) instead of its top cities, so one run covers every empty country.
+- Wikidata alone is thin there (works for 33 of 105 capitals), so the rest comes from web research. The queue goes round-robin (every capital's best work first, then the second…) so a capped nightly budget spreads over countries instead of exhausting one.
+**Outcome**: ✅ +191 works; research on 79 queue works for $4.10 gave 194 locations (51 with a point after geocoding). Empty capitals 105 → 92, 1–4 works 47 → 60. The remaining 178 queue works wait for the next nights.
+
 ## [2026-12-09] update | Prose area hints get fallback geocoding; corroboration read every row
 **Object**: `queriesFor` in `app/lib/nominatim.mjs`; `scripts/geocode-addresses.mjs` (`--work`); `scripts/corroborate-sources.mjs` (ordered paging).
 **Scenario**: GoT's web research rows had no points, so yesterday's alias matching could not use them. 9 of 12 had been tried and refused, because web research writes the area as prose followed by city and country ("Near Lake Mývatn, northern Iceland, Mývatn, Iceland") and Nominatim finds nothing for the whole string.
