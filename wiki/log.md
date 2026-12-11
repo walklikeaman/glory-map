@@ -16,6 +16,14 @@ Tip: `grep "^## \[" log.md | head -20` shows recent activity.
 
 ---
 
+## [2026-12-11] update | A place link unfurls as a card
+**Object**: new `app/lib/place-share-card.mjs`, `app/place/[slug]/opengraph-image.jsx`, `app/place/load-place.js` (the read moved out of the page, cached per request); metadata in `app/place/[slug]/page.jsx`; `test/place-share-card.test.mjs`.
+**Scenario**: The feature queue in TASKS.md is empty. Work and shot links already unfurl with a picture; a place link sent in a messenger showed only its title.
+**Decisions**:
+- Same 1200×630 frame as the work card: the poster of the first work recorded at the place (works only, never a person), the name, city/country when known, the first four works and "and N more".
+- The card read times out after 2.5 s and falls back to a plain card, like the work card. The page's own description still states the coverage line.
+**Outcome**: ✅ Checked on a local prod build against the live DB: Chelsea Market, Admiralty Arch and California (172 works) give 200 + image/png, og/twitter tags present. Many places have no city in `place_facts_at`, so the card often shows no "where" line.
+
 ## [2026-12-10] update | Empty world capitals: Wikidata ingest + round-robin web research
 **Object**: `scripts/ingest-city-works.mjs` (`--capital`), `roundRobinQueue` in `app/lib/country-works.mjs`, new `scripts/capital-queue.mjs`, `test/country-works.test.mjs`.
 **Scenario**: A fresh audit (works within 20 km of each capital) found 105 of 197 capitals with no works at all, 47 with 1–4.
