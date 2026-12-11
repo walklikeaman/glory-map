@@ -15,40 +15,32 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
-import { GET as placeRoute } from "../../api/place/route.js";
 import { depictsElsewhereNote, placeCoverage, sceneLabel, subjectNoun } from "../../lib/place-card.mjs";
 import { googleMapsUrl, streetViewUrl } from "../../lib/place-links.mjs";
-import { placeIdFromSlug, placePath } from "../../lib/place-url.mjs";
+import { placePath } from "../../lib/place-url.mjs";
+import { placeShareModel } from "../../lib/place-share-card.mjs";
+import { SITE_URL } from "../../lib/site-url.mjs";
 import { placeBlocks } from "../../lib/work-card.mjs";
 import { workPath } from "../../lib/work-url.mjs";
-import { readRoute } from "../../lib/page-load.mjs";
+import { loadPlace } from "../load-place.js";
 
 export const dynamic = "force-dynamic";
-
-async function loadPlace(slug) {
-  const id = placeIdFromSlug(slug);
-  // A slug carrying no uuid is not a place, and it is answered here rather than by asking
-  // the database about a string somebody typed.
-  if (!id) return null;
-  const response = await placeRoute(
-    new Request(`https://glorymap.local/api/place?id=${encodeURIComponent(id)}`),
-  );
-  const payload = await readRoute(response, "The place page");
-  // The route 404s a place with no rows, so anything that got here has facts. The title is
-  // still the minimum a page needs to print.
-  return payload?.place?.name ? payload : null;
-}
 
 export async function generateMetadata({ params }) {
   const { slug } = await params;
   const data = await loadPlace(slug);
-  if (!data) return { title: "Not found · GloryMap" };
-  const { place, facts = [] } = data;
+  const model = placeShareModel(data);
+  if (!model) return { title: "Not found · GloryMap" };
+  const title = `${model.name} · GloryMap`;
+  // States what is recorded rather than selling the place. A doorway with one fact must
+  // not be advertised as a landmark. The picture is opengraph-image.jsx beside this file.
+  const description = placeCoverage(data.facts) ?? model.description;
   return {
-    title: `${place.name} · GloryMap`,
-    // States what is recorded rather than selling the place. A doorway with one fact must
-    // not be advertised as a landmark.
-    description: placeCoverage(facts) ?? `No facts recorded at ${place.name} yet.`,
+    metadataBase: new URL(SITE_URL),
+    title,
+    description,
+    openGraph: { title, description: model.description, url: model.path, type: "website", siteName: "GloryMap" },
+    twitter: { card: "summary_large_image", title, description: model.description },
   };
 }
 
