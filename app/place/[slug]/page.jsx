@@ -18,7 +18,7 @@ import { notFound } from "next/navigation";
 import { depictsElsewhereNote, placeCoverage, sceneLabel, subjectNoun } from "../../lib/place-card.mjs";
 import { googleMapsUrl, streetViewUrl } from "../../lib/place-links.mjs";
 import { placePath } from "../../lib/place-url.mjs";
-import { placeShareModel } from "../../lib/place-share-card.mjs";
+import { placeShareModel, placeWhere } from "../../lib/place-share-card.mjs";
 import { SITE_URL } from "../../lib/site-url.mjs";
 import { placeBlocks } from "../../lib/work-card.mjs";
 import { workPath } from "../../lib/work-url.mjs";
@@ -118,7 +118,7 @@ export default async function PlacePage({ params }) {
   const canonical = placePath(place);
   const maps = googleMapsUrl(place);
   const street = streetViewUrl(place);
-  const where = [place.city, place.country].filter(Boolean).join(", ");
+  const where = placeWhere(place);
 
   return (
     <main className="work-page">
@@ -131,7 +131,13 @@ export default async function PlacePage({ params }) {
             three films that happen here. */}
         {studio && <p className="work-note">{studio}</p>}
         <p className="place-where">
-          {[where, place.precision].filter(Boolean).join(" · ")}
+          {/* "Near London, UK" links to the city page whose disc holds the point: the way
+              from one place to the rest of the city. */}
+          {where.near
+            ? <>Near <Link href={where.near.path}>{where.near.name}</Link>, {where.near.country}</>
+            : where.label}
+          {where.label && place.precision ? " · " : null}
+          {place.precision}
         </p>
         {/* The coordinate as text, in the form every maps app accepts when pasted. A copy
             button would need this page to become a client component, and selectable text

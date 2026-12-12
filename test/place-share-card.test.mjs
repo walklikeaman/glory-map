@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { placeShareModel, posterWorkId } from "../app/lib/place-share-card.mjs";
+import { placeShareModel, placeWhere, posterWorkId } from "../app/lib/place-share-card.mjs";
 
 const ID = "22222222-2222-4222-8222-222222222222";
 const fact = (over = {}) => ({ subject_type: "work", subject_kind: "film", ...over });
@@ -24,7 +24,7 @@ test("the card names the place, where it is and each work once", () => {
   assert.match(model.path, /^\/place\/trafalgar-square-/);
   assert.equal(
     model.description,
-    "Trafalgar Square, London, United Kingdom: V for Vendetta, 28 Weeks Later, Bridget Jones's Baby. 4 facts recorded here, from 3 films.",
+    "Trafalgar Square (London, United Kingdom): V for Vendetta, 28 Weeks Later, Bridget Jones's Baby. 4 facts recorded here, from 3 films.",
   );
 });
 
@@ -50,4 +50,16 @@ test("the poster comes from the first work, never a person", () => {
   assert.equal(posterWorkId([fact({ subject_type: "creator", subject_id: "p" }), fact({ subject_id: "w" })]), "w");
   assert.equal(posterWorkId([fact({ subject_id: null })]), null);
   assert.equal(posterWorkId(undefined), null);
+});
+
+test("a place with no city of its own is placed by the city disc that holds it", () => {
+  const where = placeWhere({ lat: 51.5080, lng: -0.1281 });
+  assert.equal(where.label, "Near London, UK");
+  assert.deepEqual(where.near, { name: "London", country: "UK", path: "/city/london" });
+  assert.deepEqual(placeWhere({ city: "Haifa", country: "Israel", lat: 51.5, lng: -0.12 }), { label: "Haifa, Israel", near: null });
+  assert.deepEqual(placeWhere({ lat: 0, lng: -160 }), { label: null, near: null });
+  assert.deepEqual(placeWhere({ lat: null, lng: null }), { label: null, near: null });
+  assert.deepEqual(placeWhere(undefined), { label: null, near: null });
+  const model = placeShareModel(payload({ place: { city: null, country: null, lat: 40.7425, lng: -74.0061 } }));
+  assert.equal(model.where, "Near New York, USA");
 });

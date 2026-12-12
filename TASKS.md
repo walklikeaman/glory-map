@@ -98,6 +98,7 @@ Take the first unchecked line that has no open PR. One line = one PR, checked on
 - [x] Paris candidates have lower-case address names ("2 rue françois ier, 75008 paris"): give them a real name. Done 06.12: `place-display-name.mjs` restores capitals on all-lower-case names on every candidate surface and at promotion, drops photo credits (flickr/istockphoto/…); the 11 published places renamed in the DB.
 - [x] Places whose Wikidata entity has no English label stay in their own script ("замок де Сонне"): read the label by Q-id, not by search. Done 07.12: `englishLabel()` falls back to the Latin label most languages share ("Château de Sonnay"); `translate-display-text.mjs` reads places with a Q-id by id (SPARQL); the work card and work page now show English names too. 45 queue names are still waiting: wbsearchentities answers 429 from the cloud, so the next run picks them up
 - [x] Place links unfurl with a preview card (poster of the first work, name, where, first four works), like work and shot links already do. Done 11.12: `place-share-card.mjs`, `app/place/[slug]/opengraph-image.jsx`, Open Graph + Twitter metadata on `/place/<slug>`
+- [x] Place page and its preview card say where the place is: no row in `places` has a city or country (5,344 of 5,344 empty, 12.12), so "Near London, UK" comes from the city disc that holds the point (`cityAt`), linked to the city page. 3,004 of 5,344 places (56%) get the line. Done 12.12
 
 ## In progress
 
