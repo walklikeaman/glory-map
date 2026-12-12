@@ -16,6 +16,14 @@ Tip: `grep "^## \[" log.md | head -20` shows recent activity.
 
 ---
 
+## [2026-12-12] update | A place says which city it is near
+**Object**: `cityAt()` in `app/lib/city-gazetteer.mjs`; `placeWhere()` in `app/lib/place-share-card.mjs`; `app/place/[slug]/page.jsx`; `.place-where a` in `app/globals.css`; `test/city-gazetteer.test.mjs`, `test/place-share-card.test.mjs`.
+**Scenario**: Yesterday's preview card showed no "where" line on most places. Measured: `places.city` and `places.country` are empty on all 5,344 rows, so the place page never said where a place is either.
+**Decisions**:
+- No backfill (a new bulk write over every place, and a reverse geocoder for 5k points). The city gazetteer's 20 km discs already define the city pages and never overlap, so the city is read from the point at render time.
+- The page says "Near <city>, <country>" with the city linked to its page; the card prints the same words. A real city/country on a row, if one ever appears, wins.
+**Outcome**: ✅ 3,004 of 5,344 places (56%) get the line; the rest are outside the 59 discs and show nothing, as before.
+
 ## [2026-12-11] update | A place link unfurls as a card
 **Object**: new `app/lib/place-share-card.mjs`, `app/place/[slug]/opengraph-image.jsx`, `app/place/load-place.js` (the read moved out of the page, cached per request); metadata in `app/place/[slug]/page.jsx`; `test/place-share-card.test.mjs`.
 **Scenario**: The feature queue in TASKS.md is empty. Work and shot links already unfurl with a picture; a place link sent in a messenger showed only its title.

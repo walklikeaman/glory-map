@@ -52,6 +52,7 @@
 // than padded. The counts shown to a reader are always LIVE — this file carries no numbers,
 // only anchors, so the directory can never quote a total it no longer holds.
 
+import { haversineKm, isFinitePair } from "./geo.mjs";
 import { slugifyTitle } from "./work-url.mjs";
 
 // 20 km, and the number is doing work. Rule 6 keeps accepted anchors more than 40 km
@@ -158,4 +159,23 @@ export function cityAnchors(cities = ALL_CITIES) {
     lng,
     radius_km: radius ?? CITY_RADIUS_KM,
   }));
+}
+
+// The city page whose disc holds a point, or null. Places carry no city of their own
+// (`places.city` is empty on every row, 12.12), so the place page and its preview card
+// say "Near London, UK" from the point instead. Discs never overlap (rule 6), so the
+// nearest anchor inside its radius is the only one.
+export function cityAt(lat, lng, cities = ALL_CITIES) {
+  const point = [Number(lat), Number(lng)];
+  if (lat == null || lng == null || !isFinitePair(point)) return null;
+  let best = null;
+  let bestKm = Infinity;
+  for (const city of cities) {
+    const km = haversineKm(point, [city.lat, city.lng]);
+    if (km <= (city.radius_km ?? CITY_RADIUS_KM) && km < bestKm) {
+      best = city;
+      bestKm = km;
+    }
+  }
+  return best;
 }

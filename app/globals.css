@@ -4900,6 +4900,13 @@ figcaption a {
   font-size: 0.87rem;
 }
 
+/* "Near London" leads to the city page; it reads as part of the line, not as a button. */
+.place-where a {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
 /* Monospaced because it is meant to be selected and pasted into a maps app, not read as
    prose. The four decimals are the same ones the map panel shows. */
 .place-coordinate {
