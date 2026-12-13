@@ -16,6 +16,14 @@ Tip: `grep "^## \[" log.md | head -20` shows recent activity.
 
 ---
 
+## [2026-12-13] update | City links unfurl as a card; cards skip WebP posters
+**Object**: new `app/lib/city-share-card.mjs`, `app/city/[slug]/opengraph-image.jsx`, `app/city/load-city.js` (read moved out of the page, cached), metadata in `app/city/[slug]/page.jsx`; new `app/lib/card-images.mjs` used by the work, place and city cards; tests `city-share-card`, `card-images`.
+**Scenario**: After the place card (11.12) the city page was the last SEO page that unfurled as a bare title.
+**Decisions**:
+- Card: "Walk <city>", country and count, a row of five posters of the best-covered works (from up to eight candidates).
+- Gotcha: TMDB answers some posters as `image/webp` at a `.jpg` URL, and `next/og` draws JPEG/PNG only, so the poster came out as an empty gap (London: Mission: Impossible - Rogue Nation) or a blank left panel on that work's own card. Every card now HEADs its posters and draws only `image/jpeg|png`; a work without one gets the text-only card.
+**Outcome**: ✅ London (807 works) and Haifa (11) cards render with five posters on a local prod build against the live DB; Rogue Nation's work card is now text-only instead of half blank.
+
 ## [2026-12-12] update | A place says which city it is near
 **Object**: `cityAt()` in `app/lib/city-gazetteer.mjs`; `placeWhere()` in `app/lib/place-share-card.mjs`; `app/place/[slug]/page.jsx`; `.place-where a` in `app/globals.css`; `test/city-gazetteer.test.mjs`, `test/place-share-card.test.mjs`.
 **Scenario**: Yesterday's preview card showed no "where" line on most places. Measured: `places.city` and `places.country` are empty on all 5,344 rows, so the place page never said where a place is either.
