@@ -3,6 +3,7 @@
 
 import { ImageResponse } from "next/og";
 
+import { drawableImage } from "../../lib/card-images.mjs";
 import { placeShareModel, posterWorkId } from "../../lib/place-share-card.mjs";
 import { cardPosterUrl } from "../../lib/work-share-card.mjs";
 import { loadWorkForPreview } from "../../work/load-work.js";
@@ -24,7 +25,7 @@ export default async function Image({ params }) {
   const payload = await loadPlaceForPreview(slug);
   const model = placeShareModel(payload);
   const workId = posterWorkId(payload?.facts);
-  const posterUrl = workId ? cardPosterUrl((await loadWorkForPreview(workId))?.work?.poster) : null;
+  const posterUrl = workId ? await drawableImage(cardPosterUrl((await loadWorkForPreview(workId))?.work?.poster)) : null;
 
   return new ImageResponse(
     (

@@ -4,6 +4,7 @@
 
 import { ImageResponse } from "next/og";
 
+import { drawableImage } from "../../lib/card-images.mjs";
 import { workIdFromSlug } from "../../lib/work-url.mjs";
 import { workShareModel } from "../../lib/work-share-card.mjs";
 import { loadWorkForPreview } from "../load-work.js";
@@ -22,12 +23,13 @@ export default async function Image({ params }) {
   // A card is still drawn when the work is gone or the read fails: a broken preview image
   // is worse than a plain one.
   const model = workShareModel(await loadWorkForPreview(workIdFromSlug(slug)));
+  const posterUrl = await drawableImage(model?.posterUrl);
 
   return new ImageResponse(
     (
       <div style={{ display: "flex", width: "100%", height: "100%", background: INK, color: PAPER }}>
-        {model?.posterUrl && (
-          <img src={model.posterUrl} width={POSTER_WIDTH} height={630} style={{ width: POSTER_WIDTH, height: 630, objectFit: "cover" }} />
+        {posterUrl && (
+          <img src={posterUrl} width={POSTER_WIDTH} height={630} style={{ width: POSTER_WIDTH, height: 630, objectFit: "cover" }} />
         )}
         <div style={{ display: "flex", flexDirection: "column", justifyContent: "space-between", flex: 1, padding: "56px 56px 48px" }}>
           <div style={{ display: "flex", flexDirection: "column" }}>

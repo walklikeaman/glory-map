@@ -9,23 +9,16 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
-import { GET as cityRoute } from "../../api/directory/city/route.js";
 import { GET as mapPointsRoute } from "../../api/map/points/route.js";
 import WorkMiniMap from "../../components/WorkMiniMap.jsx";
 import { findCity } from "../../lib/city-gazetteer.mjs";
 import { cityBox, cityCoverage, cityMapPoints, cityWorkLine } from "../../lib/directory.mjs";
 import { workPath } from "../../lib/work-url.mjs";
-import { readRoute } from "../../lib/page-load.mjs";
+import { cityShareModel } from "../../lib/city-share-card.mjs";
+import { SITE_URL } from "../../lib/site-url.mjs";
+import { loadCity, loadCityForPreview } from "../load-city.js";
 
 export const dynamic = "force-dynamic";
-
-async function loadCity(slug, page) {
-  const url = new URL("https://glorymap.local/api/directory/city");
-  url.searchParams.set("slug", slug);
-  if (page) url.searchParams.set("page", page);
-  const response = await cityRoute(new Request(url));
-  return readRoute(response, "The city page");
-}
 
 // UX-8: the pins for the small map, asked of the same handler the big map uses. A map
 // that fails to load is not a reason to fail the page, so any error is an empty map.
@@ -47,9 +40,18 @@ export async function generateMetadata({ params }) {
   const { slug } = await params;
   const city = findCity(slug);
   if (!city) return { title: "Not found · GloryMap" };
+  const title = `${city.name} · GloryMap`;
+  const description = `Films and series with places recorded within ${city.radius_km} km of ${city.name}, each with the source that stated it.`;
+  // The share text counts and names what we hold; a slow read keeps the plain line. The
+  // picture is opengraph-image.jsx beside this file.
+  const model = cityShareModel(await loadCityForPreview(slug));
+  const shared = model?.description ?? description;
   return {
-    title: `${city.name} · GloryMap`,
-    description: `Films and series with places recorded within ${city.radius_km} km of ${city.name}, each with the source that stated it.`,
+    metadataBase: new URL(SITE_URL),
+    title,
+    description,
+    openGraph: { title, description: shared, url: `/city/${city.slug}`, type: "website", siteName: "GloryMap" },
+    twitter: { card: "summary_large_image", title, description: shared },
   };
 }
 

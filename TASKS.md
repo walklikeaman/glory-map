@@ -99,6 +99,7 @@ Take the first unchecked line that has no open PR. One line = one PR, checked on
 - [x] Places whose Wikidata entity has no English label stay in their own script ("замок де Сонне"): read the label by Q-id, not by search. Done 07.12: `englishLabel()` falls back to the Latin label most languages share ("Château de Sonnay"); `translate-display-text.mjs` reads places with a Q-id by id (SPARQL); the work card and work page now show English names too. 45 queue names are still waiting: wbsearchentities answers 429 from the cloud, so the next run picks them up
 - [x] Place links unfurl with a preview card (poster of the first work, name, where, first four works), like work and shot links already do. Done 11.12: `place-share-card.mjs`, `app/place/[slug]/opengraph-image.jsx`, Open Graph + Twitter metadata on `/place/<slug>`
 - [x] Place page and its preview card say where the place is: no row in `places` has a city or country (5,344 of 5,344 empty, 12.12), so "Near London, UK" comes from the city disc that holds the point (`cityAt`), linked to the city page. 3,004 of 5,344 places (56%) get the line. Done 12.12
+- [x] City links unfurl with a preview card ("Walk London", the count, five posters of the best-covered works). Done 13.12; the work, place and city cards now draw only JPEG/PNG posters (`card-images.mjs`): TMDB serves some posters as WebP, which the card renderer leaves blank
 
 ## In progress
 
