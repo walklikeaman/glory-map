@@ -16,6 +16,17 @@ Tip: `grep "^## \[" log.md | head -20` shows recent activity.
 
 ---
 
+## [2026-12-15] update | Map pins read a narrow point table (cold timeouts)
+
+Nikita approved (14.12). Migration `20261215000000_map_pins_read_a_narrow_point_table.sql`,
+applied on prod: materialized view `map_points` (mappable candidate rows with film and
+ratings pre-joined, geohash order, (lat, lng) index), refreshed concurrently by the pg_cron
+job `refresh-map-points` at :03/:18/:33/:48. `map_candidate_points_in_view` reads it; output
+is byte-identical (md5 over London and a New York series filter). Measured as anon over
+central London: 0.19 s / 29.5k buffers → 0.07 s / 3.2k.
+Gotcha: right after creation the view had no statistics and the same call took 7 s. Always
+`analyze` a new materialized view in the migration that creates it.
+
 ## [2026-12-14] update | A place page shows what else is a short walk away
 **Object**: new `app/lib/place-nearby.mjs` (`nearbyBox`, `nearbyPlaces`, `nearbyLine`, `walkingMinutes`), `app/place/[slug]/page.jsx` ("Also on foot from here"), `.place-nearby` in `app/globals.css`, `test/place-nearby.test.mjs`.
 **Scenario**: A place page answered "what was filmed here" and stopped; someone standing there wants the next stop.
