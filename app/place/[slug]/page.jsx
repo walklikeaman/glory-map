@@ -17,14 +17,33 @@ import { notFound } from "next/navigation";
 
 import { depictsElsewhereNote, placeCoverage, sceneLabel, subjectNoun } from "../../lib/place-card.mjs";
 import { googleMapsUrl, streetViewUrl } from "../../lib/place-links.mjs";
+import { NEARBY_ZOOM, nearbyBox, nearbyLine, nearbyPlaces } from "../../lib/place-nearby.mjs";
 import { placePath } from "../../lib/place-url.mjs";
 import { placeShareModel, placeWhere } from "../../lib/place-share-card.mjs";
 import { SITE_URL } from "../../lib/site-url.mjs";
 import { placeBlocks } from "../../lib/work-card.mjs";
 import { workPath } from "../../lib/work-url.mjs";
+import { GET as mapPointsRoute } from "../../api/map/points/route.js";
 import { loadPlace } from "../load-place.js";
 
 export const dynamic = "force-dynamic";
+
+// The map's places a short walk away, asked of the handler the big map uses. A list that
+// fails to load is not a reason to fail the page, so any error is no list.
+async function loadNearby(place) {
+  try {
+    const lat = Number(place?.lat);
+    const lng = Number(place?.lng);
+    if (place?.lat == null || place?.lng == null || !Number.isFinite(lat) || !Number.isFinite(lng)) return [];
+    const url = new URL("https://glorymap.local/api/map/points");
+    for (const [key, value] of Object.entries(nearbyBox(lat, lng))) url.searchParams.set(key, value.toFixed(5));
+    url.searchParams.set("z", String(NEARBY_ZOOM));
+    const response = await mapPointsRoute(new Request(url));
+    return response.ok ? nearbyPlaces(await response.json(), place) : [];
+  } catch {
+    return [];
+  }
+}
 
 export async function generateMetadata({ params }) {
   const { slug } = await params;
@@ -109,6 +128,7 @@ export default async function PlacePage({ params }) {
   if (!data) notFound();
 
   const { place, facts = [] } = data;
+  const nearby = await loadNearby(place);
   // The same blocks the film card uses, in the same order, with the same rule that
   // distance 2 is never a stop on a walk. Every fact in the graph today is distance 0, so
   // the lower blocks render nothing until `creators` holds rows — `placeBlocks` prints no
@@ -170,6 +190,21 @@ export default async function PlacePage({ params }) {
           </ul>
         </section>
       ))}
+
+      {nearby.length > 0 && (
+        <section className="work-block place-nearby" aria-label="Also on foot from here">
+          <h2>Also on foot from here</h2>
+          <p className="work-block-note">Other film places on the map within a 10-minute walk, closest first.</p>
+          <ul>
+            {nearby.map((row) => (
+              <li key={row.id}>
+                <Link href={row.path}>{row.name}</Link>
+                <span>{nearbyLine(row)}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       <footer className="work-footer">
         <a href={canonical}>Permanent link to this place</a>

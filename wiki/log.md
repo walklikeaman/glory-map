@@ -16,6 +16,14 @@ Tip: `grep "^## \[" log.md | head -20` shows recent activity.
 
 ---
 
+## [2026-12-14] update | A place page shows what else is a short walk away
+**Object**: new `app/lib/place-nearby.mjs` (`nearbyBox`, `nearbyPlaces`, `nearbyLine`, `walkingMinutes`), `app/place/[slug]/page.jsx` ("Also on foot from here"), `.place-nearby` in `app/globals.css`, `test/place-nearby.test.mjs`.
+**Scenario**: A place page answered "what was filmed here" and stopped; someone standing there wants the next stop.
+**Decisions**:
+- Read in-process from `/api/map/points` (z 16, unclustered) for a box just wider than 600 m; only the map's places, never the candidate queue. Any error is no section, never a failed page.
+- One row per name head (text before the first comma, lower case), keeping the row with the most works: the sources write "Trafalgar Square" and "Trafalgar Square, London WC2" as two places 1 m apart, and the National Gallery has its own second row 10 m away.
+**Outcome**: ✅ National Gallery and Chelsea Market show six rows each on a local prod build against the live DB, 1440 and 390 px. Seen on the way: "Parliament Square, Whitehall, London SW1" is pinned 100 m from the National Gallery (TASKS.md data line).
+
 ## [2026-12-13] update | City links unfurl as a card; cards skip WebP posters
 **Object**: new `app/lib/city-share-card.mjs`, `app/city/[slug]/opengraph-image.jsx`, `app/city/load-city.js` (read moved out of the page, cached), metadata in `app/city/[slug]/page.jsx`; new `app/lib/card-images.mjs` used by the work, place and city cards; tests `city-share-card`, `card-images`.
 **Scenario**: After the place card (11.12) the city page was the last SEO page that unfurled as a bare title.

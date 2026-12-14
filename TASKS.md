@@ -100,6 +100,8 @@ Take the first unchecked line that has no open PR. One line = one PR, checked on
 - [x] Place links unfurl with a preview card (poster of the first work, name, where, first four works), like work and shot links already do. Done 11.12: `place-share-card.mjs`, `app/place/[slug]/opengraph-image.jsx`, Open Graph + Twitter metadata on `/place/<slug>`
 - [x] Place page and its preview card say where the place is: no row in `places` has a city or country (5,344 of 5,344 empty, 12.12), so "Near London, UK" comes from the city disc that holds the point (`cityAt`), linked to the city page. 3,004 of 5,344 places (56%) get the line. Done 12.12
 - [x] City links unfurl with a preview card ("Walk London", the count, five posters of the best-covered works). Done 13.12; the work, place and city cards now draw only JPEG/PNG posters (`card-images.mjs`): TMDB serves some posters as WebP, which the card renderer leaves blank
+- [x] Place page: "Also on foot from here", up to six other map places within 600 m (a 10-minute walk), closest first, one row per name, each linked to its page. Done 14.12 (`place-nearby.mjs`)
+- [ ] Data: "Parliament Square, Whitehall, London SW1" sits 100 m from the National Gallery (it is ~700 m south); check places whose name names a different landmark than the point
 
 ## In progress
 
