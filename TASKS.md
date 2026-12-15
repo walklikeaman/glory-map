@@ -101,7 +101,7 @@ Take the first unchecked line that has no open PR. One line = one PR, checked on
 - [x] Place page and its preview card say where the place is: no row in `places` has a city or country (5,344 of 5,344 empty, 12.12), so "Near London, UK" comes from the city disc that holds the point (`cityAt`), linked to the city page. 3,004 of 5,344 places (56%) get the line. Done 12.12
 - [x] City links unfurl with a preview card ("Walk London", the count, five posters of the best-covered works). Done 13.12; the work, place and city cards now draw only JPEG/PNG posters (`card-images.mjs`): TMDB serves some posters as WebP, which the card renderer leaves blank
 - [x] Place page: "Also on foot from here", up to six other map places within 600 m (a 10-minute walk), closest first, one row per name, each linked to its page. Done 14.12 (`place-nearby.mjs`)
-- [ ] Data: "Parliament Square, Whitehall, London SW1" sits 100 m from the National Gallery (it is ~700 m south); check places whose name names a different landmark than the point
+- [ ] Data: "Parliament Square, Whitehall, London SW1" sits 100 m from the National Gallery (it is ~700 m south). Pin audit rerun 15.12 (`audit-place-pins.mjs`, now over SPARQL; output in /mnt/project-files/glorymap-backfill/2026-12-15-pin-audit/): 3,010 of 3,056 Q-id places OK; of 2,289 without one, 664 OK, 401 ambiguous, 1,211 unresolved, 13 "fix". **The 22 fixes are NOT safe to apply**: the sampled ones (Hoover Dam, Andaz West Hollywood, Marine Building, Zürich, Fort Sheridan) would move a right pin to a wrong one; streets are moved along their length. A fix needs a second source agreeing before any write. Parliament Square itself is "ambiguous" (Nominatim answers a street)
 
 ## In progress
 
