@@ -30,6 +30,7 @@ import {
   nameHead,
 } from "../app/lib/pin-audit.mjs";
 import { USER_AGENT } from "../app/lib/user-agent.mjs";
+import { QUERY_GAP_MS, chunk, createSparqlClient } from "../app/lib/wikidata-sparql.mjs";
 
 const args = process.argv.slice(2);
 const OUT = args.includes("--out") ? args[args.indexOf("--out") + 1] : "data/pin-audit";
@@ -57,43 +58,31 @@ async function allPlaces() {
   }
 }
 
-function truthy(claims) {
-  const ranked = (claims ?? []).filter((claim) => claim.rank !== "deprecated");
-  const preferred = ranked.filter((claim) => claim.rank === "preferred");
-  return (preferred.length ? preferred : ranked).map((claim) => claim.mainsnak?.datavalue?.value).filter(Boolean);
-}
+// Read over SPARQL: the wbgetentities API answers 429 to the cloud environment (15.12, and
+// before it every other script). `wdt:P625` is the best-ranked coordinate, the same one
+// claims-based reader used to pick.
+const sparql = createSparqlClient();
 
 async function wikidataEntities(ids) {
-  const out = new Map();
-  for (let start = 0; start < ids.length; start += 50) {
-    const chunk = ids.slice(start, start + 50);
-    const query = new URLSearchParams({
-      action: "wbgetentities", ids: chunk.join("|"), props: "claims|labels|aliases",
-      languages: "en", languagefallback: "1", format: "json", maxlag: "5",
-    });
-    // maxlag answers 200 with `{ error: { code: "maxlag" } }` and no entities. The first
-    // full run read that as "no coordinate" for 1,589 places, the London Eye among them.
-    let payload;
-    for (let attempt = 1; ; attempt += 1) {
-      const response = await fetch(`https://www.wikidata.org/w/api.php?${query}`, { headers: { "User-Agent": USER_AGENT } });
-      if (!response.ok) throw new Error(`Wikidata responded ${response.status}`);
-      payload = await response.json();
-      if (!payload.error) break;
-      if (attempt === 12) throw new Error(`Wikidata kept answering ${payload.error.code}`);
-      await wait(Math.min(60_000, 10_000 * attempt));
-    }
-    for (const id of chunk) {
-      const entity = payload.entities?.[id];
-      if (!entity || entity.missing !== undefined) { out.set(id, null); continue; }
-      const point = truthy(entity.claims?.P625).find((value) => Number.isFinite(value?.latitude));
+  const out = new Map(ids.map((id) => [id, null]));
+  for (const batch of chunk(ids.filter((id) => /^Q[1-9]\d*$/.test(id)), 200)) {
+    const bindings = await sparql(`SELECT ?item ?label (GROUP_CONCAT(DISTINCT ?alias; SEPARATOR="\\u001f") AS ?aliases) (SAMPLE(?coord) AS ?point) WHERE {
+  VALUES ?item { ${batch.map((id) => `wd:${id}`).join(" ")} }
+  OPTIONAL { ?item rdfs:label ?label FILTER(LANG(?label) = "en") }
+  OPTIONAL { ?item skos:altLabel ?alias FILTER(LANG(?alias) = "en") }
+  OPTIONAL { ?item wdt:P625 ?coord }
+} GROUP BY ?item ?label`);
+    for (const row of bindings) {
+      const id = row.item.value.split("/").pop();
+      const match = /Point\(([-\d.eE]+) ([-\d.eE]+)\)/.exec(row.point?.value ?? "");
       out.set(id, {
-        label: entity.labels?.en?.value ?? Object.values(entity.labels ?? {})[0]?.value ?? null,
-        aliases: (entity.aliases?.en ?? []).map((alias) => alias.value),
-        lat: point?.latitude ?? null,
-        lng: point?.longitude ?? null,
+        label: row.label?.value ?? null,
+        aliases: row.aliases?.value ? row.aliases.value.split("\u001f") : [],
+        lat: match ? Number(match[2]) : null,
+        lng: match ? Number(match[1]) : null,
       });
     }
-    await wait(300);
+    await wait(QUERY_GAP_MS);
   }
   return out;
 }

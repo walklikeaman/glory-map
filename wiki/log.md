@@ -27,6 +27,14 @@ central London: 0.19 s / 29.5k buffers → 0.07 s / 3.2k.
 Gotcha: right after creation the view had no statistics and the same call took 7 s. Always
 `analyze` a new materialized view in the migration that creates it.
 
+## [2026-12-15] finding | Pin audit rerun: its "fix" list is not safe to apply
+**Object**: `scripts/audit-place-pins.mjs` (Wikidata read moved from `wbgetentities` to SPARQL); run output in `/mnt/project-files/glorymap-backfill/2026-12-15-pin-audit/`.
+**Scenario**: Following up "Parliament Square sits next to the National Gallery" (14.12). The October audit was last run on 2,908 places; there are now 5,345.
+**Decisions**:
+- The script's Wikidata step died on a 429 from `wbgetentities` (the cloud is rate-limited there, as every other script found). It now reads label, English aliases and `wdt:P625` over SPARQL in batches of 200.
+- **Nothing was written.** Of the 22 "fix" rows, every one checked by hand was wrong in the other direction: Hoover Dam's current pin is on the dam and Nominatim's answer is 2 km away; Andaz West Hollywood's pin is at 8401 Sunset and Wikidata's is 300 m off; Marine Building, Zürich and Fort Sheridan are the known area/second-point cases from the nightly pin check. The street "fixes" move a pin along a street, which is not a correction.
+**Outcome**: ⚠️ 3,010 of 3,056 Q-id places within tolerance; of 2,289 without a Q-id, 664 OK, 401 ambiguous, 1,211 unresolved. Rule: a pin move needs two independent sources agreeing (e.g. Wikidata P625 and Nominatim both far from ours and near each other), never one geocoder. Parliament Square is "ambiguous" (Nominatim answers a street) and stays as it is.
+
 ## [2026-12-14] update | A place page shows what else is a short walk away
 **Object**: new `app/lib/place-nearby.mjs` (`nearbyBox`, `nearbyPlaces`, `nearbyLine`, `walkingMinutes`), `app/place/[slug]/page.jsx` ("Also on foot from here"), `.place-nearby` in `app/globals.css`, `test/place-nearby.test.mjs`.
 **Scenario**: A place page answered "what was filmed here" and stopped; someone standing there wants the next stop.
