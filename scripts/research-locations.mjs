@@ -14,6 +14,11 @@
 //
 //   node --env-file=.env.local scripts/research-locations.mjs --seasons --wikidata Q23572 --write
 //
+// `--kind series` keeps only works of that kind in the --top list, so the nightly run can
+// take the most-voted series season by season:
+//
+//   node --env-file=.env.local scripts/research-locations.mjs --seasons --kind series --top 10 --write --max-dollars 1.6
+//
 // `--queue` reads a city queue from ingest-city-works.mjs (most widely known first) and
 // takes the next --top works of it that the ledger has not written yet.
 //
@@ -57,6 +62,7 @@ const arg = (name, fallback = null) => {
 };
 const TOP = Number(arg("top", 0)) || 0;
 const OFFSET = Number(arg("offset", 0)) || 0;
+const KIND = arg("kind", "");
 const WIKIDATA = parseQids(arg("wikidata"));
 const WORK_IDS = String(arg("work", "") || "").split(",").map((id) => id.trim()).filter(Boolean);
 const REPLAY = arg("replay");
@@ -145,7 +151,7 @@ async function selectWorks(ledger) {
         .eq("source", "imdb").not("votes", "is", null)
         .order("votes", { ascending: false }).range(from, from + 999);
       if (error) throw new Error(error.message);
-      const unread = data.map((row) => row.works).filter((work) => fresh(ledger, work));
+      const unread = data.map((row) => row.works).filter((work) => (!KIND || work?.kind === KIND) && fresh(ledger, work));
       works.push(...unread.slice(OFFSET && from === 0 ? OFFSET : 0));
       if (data.length < 1000) break;
     }
