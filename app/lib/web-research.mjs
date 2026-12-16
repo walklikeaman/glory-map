@@ -44,18 +44,50 @@ Do not narrate your searches. Answer with one JSON object in a \`\`\`json fence,
 {"locations":[{"place_name":"","address":"","city":"","country":"","lat":null,"lng":null,
 "scene":"what was filmed there, one sentence","source_url":"","quote":"short quote from that page"}]}`;
 
-export function userPrompt(work, knownNames = []) {
+export function userPrompt(work, knownNames = [], { season = null } = {}) {
   const kind = work.kind === "series" ? "TV series" : work.kind === "book" ? "book" : "film";
   const ids = [work.imdb_id && `IMDb ${work.imdb_id}`, work.wikidata_id && `Wikidata ${work.wikidata_id}`]
     .filter(Boolean).join(", ");
   const known = knownNames.slice(0, 120);
+  const what = season ? `season ${season} of the ${kind}` : `the ${kind}`;
   return [
-    `Find the filming locations of the ${kind} "${work.title}"${work.year ? ` (${work.year})` : ""}${ids ? ` [${ids}]` : ""}.`,
+    `Find the filming locations of ${what} "${work.title}"${work.year ? ` (${work.year})` : ""}${ids ? ` [${ids}]` : ""}.`,
+    // One call per season (G-1): one call for a whole long series returns its ~20 best
+    // known places and stops, so a series with eight seasons got the same as a film.
+    season ? `Only places used in season ${season}; say which episode in "scene" when a page names it.` : null,
     known.length
       ? `We already list these, so prioritise places NOT in this list, but you may confirm a listed one if a new source names it: ${known.join("; ")}.`
       : "We list no locations for it yet.",
     `Up to ${MAX_LOCATIONS} locations, the best-documented first.`,
-  ].join("\n");
+  ].filter(Boolean).join("\n");
+}
+
+// Series with this many seasons or more are researched one season at a time.
+export const SEASONS_FROM = 3;
+// A cap per series, so one long-running soap cannot take a night's budget.
+export const MAX_SEASONS = 10;
+
+// Which seasons to ask about: none for a film, a short series or an unknown count (the
+// caller then asks once, as before); 1..n for a long series, capped.
+export function seasonsToAsk(work, seasonCount, { from = SEASONS_FROM, max = MAX_SEASONS } = {}) {
+  const count = Math.floor(Number(seasonCount));
+  if (work?.kind !== "series" || !Number.isFinite(count) || count < from) return [];
+  return Array.from({ length: Math.min(count, max) }, (_, index) => index + 1);
+}
+
+// The locations of several season calls as one list: the first mention of a name wins.
+export function mergeSeasonLocations(lists) {
+  const seen = new Set();
+  const out = [];
+  for (const list of lists) {
+    for (const location of list ?? []) {
+      const key = String(location?.place_name ?? "").trim().toLowerCase();
+      if (!key || seen.has(key)) continue;
+      seen.add(key);
+      out.push(location);
+    }
+  }
+  return out;
 }
 
 // The last ```json fence, or the outermost {...}, of the model's text.

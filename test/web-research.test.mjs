@@ -103,3 +103,26 @@ test("the prompt names the work and what we already hold", () => {
   assert.match(prompt, /TV series "Twin Peaks" \(1990\) \[IMDb tt0098936\]/);
   assert.match(prompt, /Double R Diner/);
 });
+
+test("G-1: a long series is asked season by season, everything else once", async () => {
+  const { seasonsToAsk, mergeSeasonLocations, userPrompt } = await import("../app/lib/web-research.mjs");
+  const series = { kind: "series", title: "Game of Thrones", year: 2011 };
+  assert.deepEqual(seasonsToAsk(series, 8), [1, 2, 3, 4, 5, 6, 7, 8]);
+  assert.deepEqual(seasonsToAsk(series, "3"), [1, 2, 3]);
+  assert.deepEqual(seasonsToAsk(series, 2), []);
+  assert.deepEqual(seasonsToAsk(series, null), []);
+  assert.deepEqual(seasonsToAsk({ kind: "film" }, 8), []);
+  assert.equal(seasonsToAsk(series, 30).length, 10);
+
+  const prompt = userPrompt(series, [], { season: 4 });
+  assert.match(prompt, /season 4 of the TV series "Game of Thrones" \(2011\)/);
+  assert.match(prompt, /Only places used in season 4/);
+  assert.doesNotMatch(userPrompt(series, []), /season/i);
+
+  const merged = mergeSeasonLocations([
+    [{ place_name: "Dubrovnik Old Town" }, { place_name: "Castle Ward" }],
+    [{ place_name: "castle ward " }, { place_name: "Ballintoy Harbour" }],
+    null,
+  ]);
+  assert.deepEqual(merged.map((l) => l.place_name), ["Dubrovnik Old Town", "Castle Ward", "Ballintoy Harbour"]);
+});

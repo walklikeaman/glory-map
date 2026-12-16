@@ -8,6 +8,12 @@
 //   node --env-file=.env.local scripts/research-locations.mjs --replay <run.json> --write
 //   node --env-file=.env.local scripts/research-locations.mjs --queue <cities/Q38.json> --top 130 --write
 //
+// `--seasons` (G-1) asks once per season for a series with 3+ seasons (Wikidata P2437,
+// else TMDB's season count), and once as before for anything else. A work done this way
+// is marked in the ledger, so a series researched whole is still fresh for --seasons.
+//
+//   node --env-file=.env.local scripts/research-locations.mjs --seasons --wikidata Q23572 --write
+//
 // `--queue` reads a city queue from ingest-city-works.mjs (most widely known first) and
 // takes the next --top works of it that the ledger has not written yet.
 //
@@ -40,8 +46,9 @@ import { createGeocoder } from "../app/lib/geocode-client.mjs";
 import { cachedSystem } from "../app/lib/model-client.mjs";
 import { parseQids } from "../app/lib/resolve-selection.mjs";
 import {
-  choosePoint, costOf, parseResearch, submissionRow, SOURCE_KIND, SYSTEM, userPrompt,
+  choosePoint, costOf, mergeSeasonLocations, parseResearch, seasonsToAsk, submissionRow, SOURCE_KIND, SYSTEM, userPrompt,
 } from "../app/lib/web-research.mjs";
+import { createSparqlClient } from "../app/lib/wikidata-sparql.mjs";
 
 const argv = process.argv.slice(2);
 const arg = (name, fallback = null) => {
@@ -59,6 +66,7 @@ const CONCURRENCY = Number(arg("concurrency", 3)) || 3;
 const MODEL = process.env.ANTHROPIC_MODEL || "claude-haiku-5-5";
 const DRY_RUN = argv.includes("--dry-run") || !argv.includes("--write");
 const AGAIN = argv.includes("--again");
+const SEASONS = argv.includes("--seasons");
 const DIR = arg("dir", "/mnt/project-files/glorymap-research/");
 const LEDGER = path.join(DIR, "ledger.json");
 
@@ -70,7 +78,7 @@ if (!TOP && !WIKIDATA.length && !WORK_IDS.length && !REPLAY && !QUEUE) {
 const db = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY, {
   auth: { persistSession: false },
 });
-const WORK_COLUMNS = "id, title, year, kind, imdb_id, wikidata_id";
+const WORK_COLUMNS = "id, title, year, kind, imdb_id, wikidata_id, tmdb_id";
 
 function readLedger() {
   try {
@@ -85,7 +93,29 @@ function writeLedger(ledger) {
   fs.writeFileSync(LEDGER, JSON.stringify(ledger, null, 1));
 }
 
-const fresh = (ledger, work) => work && (AGAIN || ledger[work.id]?.mode !== "write");
+// With --seasons only a series is asked again (once its seasons are done, the ledger says
+// so); a film researched whole is not paid for twice.
+const fresh = (ledger, work) => work && (AGAIN || (SEASONS && work.kind === "series"
+  ? !(ledger[work.id]?.mode === "write" && ledger[work.id]?.seasons)
+  : ledger[work.id]?.mode !== "write"));
+
+// How many seasons a series has: Wikidata's P2437 first, TMDB's count when it has none.
+const sparql = createSparqlClient();
+async function seasonCount(work) {
+  if (work.kind !== "series") return null;
+  if (/^Q[1-9]\d*$/.test(work.wikidata_id ?? "")) {
+    const rows = await sparql(`SELECT (MAX(?n) AS ?count) WHERE { wd:${work.wikidata_id} wdt:P2437 ?n }`).catch(() => []);
+    const count = Number(rows[0]?.count?.value);
+    if (count > 0) return count;
+  }
+  const token = process.env.TMDB_API_READ_ACCESS_TOKEN;
+  if (work.tmdb_id && token) {
+    const response = await fetch(`https://api.themoviedb.org/3/tv/${work.tmdb_id}`, { headers: { Authorization: `Bearer ${token}` } }).catch(() => null);
+    const count = response?.ok ? Number((await response.json()).number_of_seasons) : null;
+    if (count > 0) return count;
+  }
+  return null;
+}
 
 async function selectWorks(ledger) {
   const works = [];
@@ -139,8 +169,8 @@ const TOOLS = [{ type: "web_search_20260209", name: "web_search", max_uses: 8 }]
 
 // One conversation per work. A server tool loop can stop with `pause_turn`; it is
 // continued by sending the partial answer back as it is.
-async function research(work, knownNames) {
-  const messages = [{ role: "user", content: userPrompt(work, knownNames) }];
+async function research(work, knownNames, season = null) {
+  const messages = [{ role: "user", content: userPrompt(work, knownNames, { season }) }];
   let cost = 0;
   let response;
   for (let turn = 0; turn < 4; turn += 1) {
@@ -224,13 +254,55 @@ async function main() {
         const work = works[next++];
         const held = await heldNames(work.id);
         try {
-          const { text, cost, stop } = await research(work, held.map((row) => row.place_name));
-          spent += cost;
-          const parsed = parseResearch(text);
+          const seasons = SEASONS ? seasonsToAsk(work, await seasonCount(work)) : [];
+          let parsed;
+          let cost = 0;
+          let stop;
+          if (seasons.length) {
+            // One call per season; each is told what the earlier ones found, so it looks
+            // for new places rather than the same famous ones again. Each season's cost
+            // counts at once, and a failed season keeps the ones before it.
+            const lists = [];
+            const reasons = [];
+            let asked = 0;
+            let failures = 0;
+            for (const season of seasons) {
+              if (spent >= MAX_DOLLARS) break;
+              const known = [...held.map((row) => row.place_name), ...lists.flat().map((l) => l.place_name)];
+              try {
+                const answer = await research(work, known, season);
+                asked += 1;
+                cost += answer.cost;
+                spent += answer.cost;
+                stop = answer.stop;
+                const one = parseResearch(answer.text);
+                if (one.ok) lists.push(one.locations); else reasons.push(`s${season}: ${one.reason}`);
+                console.log(`     season ${season}: $${answer.cost.toFixed(3)}, ${one.locations.length} found`);
+              } catch (failure) {
+                if (failure.status === 401 || failure.status === 400) throw failure;
+                failures += 1;
+                reasons.push(`s${season}: ${failure.message}`);
+                console.log(`     season ${season} failed: ${failure.message}`);
+              }
+            }
+            const locations = mergeSeasonLocations(lists);
+            // Done only when every season answered; otherwise the next --seasons run asks again.
+            const complete = asked === seasons.length && failures === 0;
+            parsed = { ok: locations.length > 0, locations, reason: reasons.join("; ") || undefined, seasons: asked, seasonsDone: complete ? seasons.length : null };
+          } else {
+            const answer = await research(work, held.map((row) => row.place_name));
+            cost = answer.cost;
+            spent += cost;
+            stop = answer.stop;
+            parsed = parseResearch(answer.text);
+            // A short series asked once under --seasons is done too.
+            if (SEASONS && work.kind === "series") parsed.seasonsDone = 1;
+          }
           const points = parsed.ok ? await placeAll(parsed.locations) : [];
           results.push({ work, cost, stop, ...parsed, points });
           console.log(`  $${cost.toFixed(3)}  ${String(parsed.locations.length).padStart(2)} found  `
             + `${String(points.filter(Boolean).length).padStart(2)} placed  ${work.title} (${work.year ?? "?"})`
+            + (parsed.seasons ? `  [${parsed.seasons} seasons]` : "")
             + (parsed.ok ? "" : `  [${parsed.reason}]`));
         } catch (failure) {
           console.log(`  failed: ${work.title}: ${failure.message}`);
@@ -255,6 +327,7 @@ async function main() {
     ledger[result.work.id] = {
       title: result.work.title, at: new Date().toISOString(), mode: DRY_RUN ? "dry" : "write",
       found: result.locations.length, cost: result.cost ?? 0, ...written,
+      ...(result.seasonsDone ? { seasons: result.seasonsDone } : {}),
     };
   }
   writeLedger(ledger);
