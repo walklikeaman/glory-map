@@ -62,6 +62,12 @@ This is the critical path. Nothing downstream is trustworthy until it exists.
 
 These don't wait for the graph and are cheap + high-value — good first pickups:
 
+- **★★★★★ Growth (2026-12-16, Nikita: "the map has to keep growing, every day").**
+  Data: the pass beyond cities runs nightly (see ROADMAP "Growth"). Product, in this
+  order: (1) research long series season by season, (2) a reader's tip on a place,
+  (3) one discussion per place, (4) book places from the text (P840 + quotes).
+  Lines in TASKS.md "Growth".
+
 - **★★★★ #83 · [bug]** cloud-save race — a real data-loss bug (stale library can
   overwrite fresh). Fix regardless of everything else.
 - **★★★★ #60** universal attribution/license component — foundational for all

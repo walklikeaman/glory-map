@@ -141,3 +141,30 @@ export function roundRobinQueue(queues) {
   }
   return out;
 }
+
+// The pass beyond cities (2026-12-16, Nikita: "maybe films were shot in very small towns
+// or on small territories — Game of Thrones on coasts and islands"). The city pass asks
+// only a country's top-100 cities, so New Zealand gave 24 works while Wikidata names 250
+// filmed somewhere in it (coasts, islands, castles, national parks, villages).
+//
+// The English Wikipedia names a country's category with or without "the" (the United
+// Kingdom, the Philippines; Iceland, New Zealand); both spellings are asked, a missing
+// category simply comes back empty.
+export function countryCategories(countryName) {
+  const name = String(countryName ?? "").trim().replace(/^the\s+/i, "");
+  if (!name || /^Q\d+$/.test(name)) return [];
+  return [name, `the ${name}`].flatMap((spelling) => [
+    `Films shot in ${spelling}`,
+    `Television shows filmed in ${spelling}`,
+  ]);
+}
+
+// Only the works the city queue does not already hold: research is per work and finds
+// all of a work's places at once, so a work in both queues would be paid for once anyway
+// (the ledger), but the queue should measure the gap, not repeat the city pass.
+export function beyondCitiesQueue(queue, cityQids = []) {
+  const held = new Set(cityQids);
+  return (Array.isArray(queue) ? queue : [])
+    .filter((item) => item?.wikidata_id && !held.has(item.wikidata_id))
+    .map(({ cities, ...item }) => ({ ...item, places: cities ?? [] }));
+}

@@ -66,3 +66,23 @@ test("capital queues interleave: every capital's first work before anyone's seco
   assert.deepEqual(roundRobinQueue([]), []);
   assert.deepEqual(roundRobinQueue([null, [{}]]), []);
 });
+
+test("a country's categories are asked with and without 'the'", async () => {
+  const { countryCategories } = await import("../app/lib/country-works.mjs");
+  assert.deepEqual(countryCategories("the United Kingdom"), [
+    "Films shot in United Kingdom", "Television shows filmed in United Kingdom",
+    "Films shot in the United Kingdom", "Television shows filmed in the United Kingdom",
+  ]);
+  assert.deepEqual(countryCategories("Q664"), []);
+});
+
+test("the beyond-cities queue drops works the city queue holds and names their places", async () => {
+  const { beyondCitiesQueue } = await import("../app/lib/country-works.mjs");
+  const queue = [
+    { wikidata_id: "Q1", title: "The Piano", sitelinks: 50, cities: ["Karekare Beach"] },
+    { wikidata_id: "Q2", title: "City Film", sitelinks: 40, cities: ["Auckland"] },
+  ];
+  assert.deepEqual(beyondCitiesQueue(queue, ["Q2"]), [
+    { wikidata_id: "Q1", title: "The Piano", sitelinks: 50, places: ["Karekare Beach"] },
+  ]);
+});
