@@ -36,6 +36,14 @@ country, cap, N); the scheduled task splits the same nightly cap in half between
 and beyond queues, so total spend does not grow. Plans for series by season, book
 places from the text and reader tips/discussions are in ROADMAP "Growth" and TASKS G-1…G-6.
 
+## [2026-12-16] update | Series researched season by season (G-1)
+**Object**: `seasonsToAsk`, `mergeSeasonLocations`, `userPrompt(..., { season })` in `app/lib/web-research.mjs`; `--seasons` in `scripts/research-locations.mjs`; `test/web-research.test.mjs`.
+**Scenario**: One web-research call per work returns its ~20 best-known places and stops, so an eight-season series got what a film gets. The Crown had 1 web-research location, Peaky Blinders 4.
+**Decisions**:
+- With `--seasons`, a series with 3+ seasons gets one call per season (count from Wikidata P2437, else TMDB `number_of_seasons`; capped at 10). Each call is told the places already held plus what earlier seasons found, and asked for the episode in "scene". Films and short series get one call as before.
+- The ledger marks a work done with seasons, so works researched whole before are still fresh for `--seasons`. The run's `--max-dollars` is checked between season calls.
+**Outcome**: ✅ 3 series, 17 calls, $1.22 (about $0.07 a season, $0.008 a location): The Crown 72 locations (30 with a point), Peaky Blinders 50 (15), Stranger Things 25 (1). Written: 135 new rows, 8 existing rows confirmed; corroborate-sources rerun.
+
 ## [2026-12-15] update | Map pins read a narrow point table (cold timeouts)
 
 Nikita approved (14.12). Migration `20261215000000_map_pins_read_a_narrow_point_table.sql`,
