@@ -39,6 +39,31 @@ See [Releases](https://github.com/walklikeaman/glory-map/releases).
 
 ---
 
+## 🌍 Now · Growth (Nikita, 2026-12-16)
+**Goal:** the map grows every night on its own, past the big cities, and readers
+add to it. Three tracks, each with its own nightly or daily owner:
+
+- **Beyond cities (data, nightly).** The city pass asks only each country's top-100
+  cities, so New Zealand gave 24 works. `ingest-city-works.mjs --beyond-cities` asks
+  for every work filmed anywhere in the country (Wikidata P915 on any place there:
+  islands, coasts, castles, parks, villages; plus "Films shot in" / "Television shows
+  filmed in" the country and its region sub-categories), minus the city queue. Measured
+  16.12: New Zealand 347 works, UK 1,501, Morocco 294, Ireland 217, Croatia 194,
+  Malta 141, Iceland 115. One country a night, half of the nightly research cap.
+- **Per media type.** Films: one research call per work (done). **Series:** one call
+  per season for long series (GoT, The Crown, Stranger Things), since a single call
+  returns ~20 places for 8 seasons. **Books:** places named in the text, not filming
+  locations: Wikidata P840 (narrative location), literary plaques, Wikipedia plot
+  sections, and a quote per place; a book place is a story setting, never "filmed here".
+- **Readers grow the map (daily dev routine).** A reader's tip on a place (how to get
+  the shot, opening hours, "the door is repainted"), facts about a place with their
+  source, one discussion thread per place, and finding extra sources for
+  single-source places. Discussions and tips need a table, so a prod migration (Nikita's
+  yes) comes first; moderation stays AI-only.
+Lines to take are under "Growth" in [`TASKS.md`](TASKS.md).
+
+---
+
 ## 🧹 Now · UX pass (from the 2026-11-03 audit)
 **Goal:** the first screen shows one clear job. Clustered pins, a three-zone panel,
 search on top of the phone map, one home for routes, plain words.

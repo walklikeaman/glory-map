@@ -16,6 +16,26 @@ Tip: `grep "^## \[" log.md | head -20` shows recent activity.
 
 ---
 
+## [2026-12-16] decision | A research pass beyond the top-100 cities
+
+Nikita asked why the map stays in big cities when films are shot in small towns, on
+coasts and islands (Game of Thrones), and wants it to grow every night. The city pass
+asks Wikidata P915 and "Films shot in <city>" for each country's 100 biggest cities only.
+New option `ingest-city-works.mjs --beyond-cities`: every work with P915 on any place
+whose P17 is the country (one query; the US answers in seconds), plus "Films shot in" /
+"Television shows filmed in" the country (with and without "the") and their
+sub-categories (regions, islands, studios), minus works the city queue holds. Queue
+in `/mnt/project-files/glorymap-research/cities/beyond/<Q>.json`, order in
+`cities/beyond/countries.json` (landscape countries first).
+**Measured (16.12, beyond-city works / already in the city queue):** New Zealand 347 / 24,
+UK 1,501 / 867, Morocco 294 / 0, Ireland 217 / 31, Croatia 194 / 0, Malta 141 / 0,
+Iceland 115 / 0. NZ written (276 new works); 10 researched for $0.54 → 68 places, 22
+with a point (6.8 a work, a bit under the city queues' ~9).
+**Nightly:** `chain.sh` takes four more args (beyond ingest country, beyond research
+country, cap, N); the scheduled task splits the same nightly cap in half between the city
+and beyond queues, so total spend does not grow. Plans for series by season, book
+places from the text and reader tips/discussions are in ROADMAP "Growth" and TASKS G-1…G-6.
+
 ## [2026-12-15] update | Map pins read a narrow point table (cold timeouts)
 
 Nikita approved (14.12). Migration `20261215000000_map_pins_read_a_narrow_point_table.sql`,
