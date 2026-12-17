@@ -16,6 +16,26 @@ Tip: `grep "^## \[" log.md | head -20` shows recent activity.
 
 ---
 
+## [2026-12-17] update | About this place: facts from Wikidata with their source (G-4)
+
+The place page now has "About this place": what it is (P31, two types at most), architect
+(P84), style (P149), built (P571), opened (P1619) and heritage status (P1435, three at
+most), each line linking to its Wikidata statement. Below it, "Also filmed here, per
+Wikidata": works whose P915 is this place that the page does not list yet, linked to our
+own work page when the catalogue holds the work, else to Wikidata.
+**Read live, no table:** one SPARQL query per place (`app/lib/place-about.mjs`), parsed
+answer cached a day with `unstable_cache`, streamed in a `<Suspense>` so a slow Wikidata
+never holds the page; timeout 2 s, a failure shows no section and is not cached.
+**Gotchas:** dates are read with `wikibase:timePrecision` (a century claim is stored as a
+full timestamp; printing its year would invent a fact), an exact year beats a coarse one.
+Works come from a grouped subquery (`MIN(P577)`, `LIMIT 60`): one row per release
+date per country made landmarks return thousands of rows. Duplicates are matched by our
+work id through `works.wikidata_id`, not by title (Philosopher's vs Sorcerer's Stone).
+The plain `USER_AGENT` (no contact address) is accepted by query.wikidata.org.
+**Seen 17.12:** Tower Bridge, Trafalgar Square, Eiffel Tower and Brooklyn Bridge all list
+works we hold but have not linked to the place (Spectre at Trafalgar Square, I Am Legend
+at Brooklyn Bridge): a possible backfill of P915 links, not done here.
+
 ## [2026-12-16] decision | A research pass beyond the top-100 cities
 
 Nikita asked why the map stays in big cities when films are shot in small towns, on
