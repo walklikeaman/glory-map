@@ -14,6 +14,7 @@
 
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { Suspense } from "react";
 
 import { depictsElsewhereNote, placeCoverage, sceneLabel, subjectNoun } from "../../lib/place-card.mjs";
 import { googleMapsUrl, streetViewUrl } from "../../lib/place-links.mjs";
@@ -24,6 +25,7 @@ import { SITE_URL } from "../../lib/site-url.mjs";
 import { placeBlocks } from "../../lib/work-card.mjs";
 import { workPath } from "../../lib/work-url.mjs";
 import { GET as mapPointsRoute } from "../../api/map/points/route.js";
+import { loadAbout } from "../load-about.js";
 import { loadPlace } from "../load-place.js";
 
 export const dynamic = "force-dynamic";
@@ -122,6 +124,50 @@ function FactRow({ fact }) {
   );
 }
 
+// "About this place" and "Also filmed here": what Wikidata says about the place itself, each
+// line linked to its statement (G-4). Nothing at all when Wikidata has nothing or is slow.
+async function PlaceAbout({ place, facts }) {
+  const about = await loadAbout(place, facts);
+  if (!about) return null;
+  return (
+    <>
+      {about.facts.length > 0 && (
+        <section className="work-block place-about" aria-label="About this place">
+          <h2>About this place</h2>
+          <p className="work-block-note">From Wikidata. Each line opens the statement it came from.</p>
+          <dl>
+            {about.facts.map((fact) => (
+              <div key={fact.label}>
+                <dt>{fact.label}</dt>
+                <dd>
+                  <a href={fact.source} target="_blank" rel="noopener noreferrer">{fact.value}</a>
+                </dd>
+              </div>
+            ))}
+          </dl>
+        </section>
+      )}
+
+      {about.alsoFilmed.length > 0 && (
+        <section className="work-block place-nearby place-also" aria-label="Also filmed here, per Wikidata">
+          <h2>Also filmed here, per Wikidata</h2>
+          <p className="work-block-note">Wikidata lists these as filmed at this place. Our map has no spot for them at this place yet.</p>
+          <ul>
+            {about.alsoFilmed.map((work) => (
+              <li key={work.url}>
+                {work.internal
+                  ? <Link href={work.url}>{work.title}</Link>
+                  : <a href={work.url} target="_blank" rel="noopener noreferrer">{work.title}</a>}
+                {work.year && <span>{work.year}</span>}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+    </>
+  );
+}
+
 export default async function PlacePage({ params }) {
   const { slug } = await params;
   const data = await loadPlace(slug);
@@ -190,6 +236,11 @@ export default async function PlacePage({ params }) {
           </ul>
         </section>
       ))}
+
+      {/* Streamed: Wikidata is asked live, and the page must not wait for it. */}
+      <Suspense fallback={null}>
+        <PlaceAbout place={place} facts={facts} />
+      </Suspense>
 
       {nearby.length > 0 && (
         <section className="work-block place-nearby" aria-label="Also on foot from here">

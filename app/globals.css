@@ -4913,6 +4913,23 @@ figcaption a {
 .place-nearby li a { color: inherit; text-underline-offset: 2px; }
 .place-nearby li span { color: rgba(236, 232, 225, 0.6); font-size: 0.87rem; }
 
+/* "About this place": label on the left, the value (a link to its Wikidata statement) on
+   the right; stacked on a phone. */
+.place-about dl { margin: 0; }
+.place-about dl > div {
+  display: grid;
+  grid-template-columns: minmax(7rem, 11rem) 1fr;
+  gap: 0.15rem 1rem;
+  padding: 0.6rem 0;
+  border-top: 1px solid rgba(236, 232, 225, 0.1);
+}
+.place-about dt { color: rgba(236, 232, 225, 0.6); font-size: 0.87rem; }
+.place-about dd { margin: 0; }
+.place-about dd a { color: inherit; text-underline-offset: 2px; }
+@media (max-width: 520px) {
+  .place-about dl > div { grid-template-columns: 1fr; }
+}
+
 /* "Near London" leads to the city page; it reads as part of the line, not as a button. */
 .place-where a {
   color: inherit;
