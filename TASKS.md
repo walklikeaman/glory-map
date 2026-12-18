@@ -88,6 +88,7 @@ Take the first unchecked line that has no open PR. One line = one PR, checked on
 - [ ] L-4 Flag that hides IMDb / OMDb ratings (`imdb`, `rotten_tomatoes`, `metacritic` in `work_ratings`): IMDb's dataset is non-commercial only. Must be on before any ad goes live
 - [ ] L-5 **Nikita:** send the TMDB email (draft at the end of the audit doc) and share the quote
 - [ ] L-6 Only if TMDB says no or the price is too high: one "TMDB images off" switch (kind-icon tiles instead of posters, the place's Commons / Mapillary / visitor photo instead of a frame, stills classifier and scene matcher stopped, TMDB score hidden)
+- [x] M-3 Tours and hotels slots (18.12): GetYourGuide, Viator and Booking.com links on the place page, the city page and a built film trip, behind `NEXT_PUBLIC_PARTNER_SLOTS` (off by default; `preview` only on preview/dev deploys; `on` shows only partners with an ID). Waits on Nikita: join the programs, then set the IDs and `on` in Vercel
 
 ## QA findings (routine check, 2026-11-03)
 
