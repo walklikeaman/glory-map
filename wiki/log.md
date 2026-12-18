@@ -38,6 +38,30 @@ stores nothing.
 Report: `node scripts/analytics-report.mjs` prints last 7 days vs the 7 before in Russian;
 a weekly scheduled task posts it to the project thread.
 
+## [2026-12-18] decision | Tours and hotels slots behind a flag, off in production
+
+Monetisation plan item 3. `app/lib/partner-slots.mjs` + `app/components/PartnerSlot.jsx`
+add a "Tours and hotels" block to the place page, the city page and a built film trip
+(GetYourGuide and Viator for tours, Booking.com for hotels). `NEXT_PUBLIC_PARTNER_SLOTS`:
+`off` (default, nothing drawn), `preview` (plain search links, no IDs; only where
+`NEXT_PUBLIC_VERCEL_ENV` is preview or development, an unset value counts as production),
+`on` (only partners with an ID: `NEXT_PUBLIC_GYG_PARTNER_ID`, `NEXT_PUBLIC_VIATOR_PID`
+(+ optional `NEXT_PUBLIC_VIATOR_MCID`), `NEXT_PUBLIC_BOOKING_AID`). Malformed IDs count as
+none. Links carry `rel="sponsored"` and a commission note in `on` mode.
+**Why off:** no ads or partner links in prod until the TMDB commercial licence question is
+settled and Nikita has joined the programs himself. Tours search the city, hotels the place.
+
+## [2026-12-18] decision | TMDB licence audit before monetisation
+
+**Object**: [docs/tmdb-licence-audit.md](../docs/tmdb-licence-audit.md); `app/lib/wikidata-genres.mjs`; `/api/genres` (`GENRES_SOURCE=wikidata`).
+**Scenario**: Nikita's monetisation plan (ads, affiliate links, ~$2k a month) waits on TMDB's commercial terms. TMDB is free only for non-commercial use, and its terms name ML/AI use.
+**Decisions**:
+- Measured: 29,480 works, 27,345 TMDB posters, 123,456 TMDB stills (62,953 frames), 25,988 TMDB ratings. On a sample of 400 works Wikidata has a poster (P3383) for 1%, any image (P18) for 10%, genre (P136) for 89%, date (P577) for 85%. Posters and stills have no open replacement; metadata does.
+- Genres move first, behind a flag (live: 50–270 ms a call). Tones can differ from TMDB's: The Matrix reads as noir (Wikidata lists "film noir"), The Shining as noir (mystery comes before horror in the tone order).
+- IMDb ratings (5,495 rows) come from IMDb's non-commercial dataset. They have to be hidden before any ad, whatever TMDB says.
+- The email to TMDB is a draft in the doc. Nikita sends it himself.
+**Outcome**: ✅ Audit + L-1..L-6 in TASKS.md; genres flag shipped with tests.
+
 ## [2026-12-18] update | Books set at a place you can walk to (G-5, step 1)
 
 New `scripts/ingest-book-works.mjs` (rules in `app/lib/book-places.mjs`): books (literary
