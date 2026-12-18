@@ -24,9 +24,21 @@ import { placePath } from "./lib/place-url.mjs";
 import { SITE_URL as SITE } from "./lib/site-url.mjs";
 import { workPath } from "./lib/work-url.mjs";
 
+// Regenerated in the background every 6 hours (ISR) rather than only at deploy, so the
+// works and places the nightly location search adds reach the sitemap the same day with
+// no routine of its own. A failed regeneration keeps serving the previous file.
+export const revalidate = 21600;
+
 // 500 is the function's own ceiling; the largest letter held 640 works on 18.08, so a
 // letter needs two passes at most today and the loop is written to take as many as it needs.
 const PAGE_SIZE = 500;
+
+// Strict only for a production server regenerating a file in the background. At build a
+// throw fails the deploy, and in `next dev` (or a cloud session with no database) a partial
+// file is more useful than a 500.
+function isRegeneration() {
+  return process.env.NODE_ENV === "production" && process.env.NEXT_PHASE !== "phase-production-build";
+}
 
 export function generateSitemaps() {
   return DIRECTORY_LETTERS.map((letter) => ({ id: letterToSlug(letter) }));
@@ -40,7 +52,11 @@ export function generateSitemaps() {
 const RETRY_WAITS_MS = [1500, 4000];
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
-export async function worksForLetter(slug, { route = filmsRoute, waits = RETRY_WAITS_MS, wait = sleep } = {}) {
+// `strict` throws on a failed listing instead of stopping short. A background
+// regeneration uses it, so ISR keeps serving the last good file rather than replacing it
+// with one that lost a letter's works to a timeout. 503 (no database configured) is an
+// answer, not a failure.
+export async function worksForLetter(slug, { route = filmsRoute, waits = RETRY_WAITS_MS, wait = sleep, strict = false } = {}) {
   const works = [];
   for (let page = 1; ; page += 1) {
     const url = new URL("https://glorymap.local/api/directory/films");
@@ -52,7 +68,10 @@ export async function worksForLetter(slug, { route = filmsRoute, waits = RETRY_W
       await wait(ms);
       response = await route(new Request(url));
     }
-    if (!response.ok) break;
+    if (!response.ok) {
+      if (strict && response.status !== 503) throw new Error(`sitemap ${slug}: directory answered ${response.status}`);
+      break;
+    }
     const data = await response.json();
     works.push(...(data.works ?? []));
     if (!data.page?.hasNext) break;
@@ -63,13 +82,16 @@ export async function worksForLetter(slug, { route = filmsRoute, waits = RETRY_W
 // The places, walked the same way as a letter of the catalogue. The route lists only the
 // places a page can actually be built from, so what comes back is already the set of place
 // URLs that resolve — see app/api/directory/places/route.js.
-export async function placesInTheGraph(route = placesRoute) {
+export async function placesInTheGraph(route = placesRoute, { strict = false } = {}) {
   const places = [];
   for (let page = 1; ; page += 1) {
     const url = new URL("https://glorymap.local/api/directory/places");
     url.searchParams.set("page", String(page));
     const response = await route(new Request(url));
-    if (!response.ok) break;
+    if (!response.ok) {
+      if (strict && response.status !== 503) throw new Error(`sitemap places: directory answered ${response.status}`);
+      break;
+    }
     const data = await response.json();
     places.push(...(data.places ?? []));
     if (!data.page?.hasNext) break;
@@ -80,7 +102,10 @@ export async function placesInTheGraph(route = placesRoute) {
 // The second argument is for the tests and Next never passes it: Next calls this with the
 // params alone, and the property worth pinning — that a place URL is built by `placePath`
 // and rides on the first file — cannot be seen without handing it places to build from.
-export default async function sitemap({ id }, { loadPlaces = placesInTheGraph } = {}) {
+export default async function sitemap(
+  { id },
+  { loadPlaces = placesInTheGraph, loadWorks = worksForLetter, strict = isRegeneration() } = {},
+) {
   const slug = String(id ?? "a");
 
   // An id nobody generated is a 404, not an empty file. Next hands this function whatever
@@ -102,10 +127,11 @@ export default async function sitemap({ id }, { loadPlaces = placesInTheGraph } 
   let places = [];
   if (slug === "a") {
     try {
-      places = await loadPlaces();
-    } catch {
-      // Same rule as the works below: an incomplete sitemap costs a crawl, a throw costs
-      // the deploy.
+      places = await loadPlaces(undefined, { strict });
+    } catch (error) {
+      // Same rule as the works below: at build an incomplete sitemap costs a crawl and a
+      // throw costs the deploy; in a regeneration the throw keeps the last good file.
+      if (strict) throw error;
       places = [];
     }
   }
@@ -140,10 +166,12 @@ export default async function sitemap({ id }, { loadPlaces = placesInTheGraph } 
 
   let works = [];
   try {
-    works = await worksForLetter(slug);
-  } catch {
-    // A sitemap that throws is a build that fails. An incomplete sitemap costs a crawl;
-    // a broken one costs the deploy, and the fixed URLs above are still worth serving.
+    works = await loadWorks(slug, { strict });
+  } catch (error) {
+    // At build, a sitemap that throws is a build that fails. An incomplete sitemap costs a
+    // crawl; a broken one costs the deploy, and the fixed URLs above are still worth serving.
+    // In a background regeneration the throw is the point: the previous file stays served.
+    if (strict) throw error;
     works = [];
   }
 

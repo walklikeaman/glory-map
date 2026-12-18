@@ -5,11 +5,13 @@
 
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { cache } from "react";
 
 import { GET as filmsRoute } from "../../../api/directory/films/route.js";
 import { OTHER_LETTER, letterFromSlug, letterToSlug } from "../../../lib/directory.mjs";
 import { workPath } from "../../../lib/work-url.mjs";
 import { readRoute, retryOn502 } from "../../../lib/page-load.mjs";
+import { pagedCanonical } from "../../../lib/seo.mjs";
 
 export const dynamic = "force-dynamic";
 
@@ -17,20 +19,26 @@ function letterLabel(letter) {
   return letter === OTHER_LETTER ? "#" : letter.toUpperCase();
 }
 
-async function loadLetter(slug, page) {
+// Cached so the metadata (for the canonical) and the page share one read.
+const loadLetter = cache(async (slug, page) => {
   const url = new URL("https://glorymap.local/api/directory/films");
   url.searchParams.set("letter", slug);
   if (page) url.searchParams.set("page", page);
   const response = await retryOn502(() => filmsRoute(new Request(url)));
   return readRoute(response, "The directory");
-}
+});
 
-export async function generateMetadata({ params }) {
+export async function generateMetadata({ params, searchParams }) {
   const { letter: slug } = await params;
+  const { page } = (await searchParams) ?? {};
   const letter = letterFromSlug(slug);
   if (!letter) return { title: "Not found · GloryMap" };
+  // The page the route actually served, not the one asked for: an out-of-range ?page=
+  // falls back to page 1 and must not claim an address of its own.
+  const served = await loadLetter(slug, page).catch(() => null);
   return {
     title: `Films under ${letterLabel(letter)} · GloryMap`,
+    alternates: { canonical: pagedCanonical(`/directory/films/${letterToSlug(letter)}`, served?.page?.page) },
     description: `Every film and series under ${letterLabel(letter)} that we hold a source-backed place for.`,
   };
 }

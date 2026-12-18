@@ -19,11 +19,13 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import WorkMiniMap from "../../components/WorkMiniMap.jsx";
+import { PlaceList } from "../../components/WorkPlaceList.jsx";
 import {
-  candidatesNote, coverageLine, firstAndRest, mapLinkFor, miniMapPoints, placeBlocks, stillsCaption, workLinks,
+  candidatesNote, coverageLine, mapLinkFor, miniMapPoints, placeBlocks, stillsCaption, workLinks,
 } from "../../lib/work-card.mjs";
 import { placePath } from "../../lib/place-url.mjs";
 import { workIdFromSlug, workPath } from "../../lib/work-url.mjs";
+import { jsonLdScript, seasonPages, seasonPath, workJsonLd, workSeoTitle, workSummary } from "../../lib/seo.mjs";
 import { SITE_URL } from "../../lib/site-url.mjs";
 import { workShareModel } from "../../lib/work-share-card.mjs";
 import { loadWorkById } from "../load-work.js";
@@ -38,84 +40,26 @@ function loadWork(slug) {
 
 export async function generateMetadata({ params }) {
   const { slug } = await params;
-  const model = workShareModel(await loadWork(slug));
+  const data = await loadWork(slug);
+  const model = workShareModel(data);
   if (!model) return { title: "Not found · GloryMap" };
   // The description states the count rather than selling the page. A film we hold one
   // place for should not be advertised as a tour, and one whose places are all still
   // candidates must not be described as though somebody had checked them.
   const title = `${model.name} · GloryMap`;
-  // The picture is opengraph-image.jsx beside this file; Next adds it to both cards.
+  // The <title> is the question people search for ("Where was X filmed?"); the share card
+  // keeps the plain name, which reads better in a chat. The picture is opengraph-image.jsx
+  // beside this file; Next adds it to both cards.
   return {
     metadataBase: new URL(SITE_URL),
-    title,
+    title: workSeoTitle(data.work),
     description: model.description,
+    // One address per work whatever slug it was reached by: an old title in the slug, or
+    // none, still names the same page.
+    alternates: { canonical: model.path },
     openGraph: { title, description: model.description, url: model.path, type: "website", siteName: "GloryMap" },
     twitter: { card: "summary_large_image", title, description: model.description },
   };
-}
-
-// `href` is passed in rather than derived from the row, because this component renders two
-// different kinds of thing. A FACT has a canonical place behind it and a page of its own.
-// A CANDIDATE has neither — its id is a queue row's, and linking it would send the reader
-// to a 404 while implying we hold a place we have not agreed to hold.
-function PlaceRow({ place, href = null }) {
-  return (
-    <li className="work-place">
-      <div className="work-place-head">
-        <h3>{href ? <Link href={href}>{place.name}</Link> : place.name}</h3>
-        {/* The lot badge leads, because it is the one that changes what the reader should
-            do with the row: a precision of "Exact point" over a backlot is exact about a
-            place they cannot go, for a scene set 3,000 km away. */}
-        {place.depicts_elsewhere && <span className="work-badge is-studio">Studio lot</span>}
-        {place.precision && <span className="work-badge">{place.precision}</span>}
-      </div>
-      {/* The source's own words when we have them; the template only when we do not. */}
-      {place.sentence && <p className="work-place-sentence">{place.sentence}</p>}
-      {/* Built as a list and joined, not concatenated with separators: most of our places
-          carry no city, and a hand-written " · " prefix leaves a dangling dot in front of
-          every one of them. Evidence count is printed even when it is zero — a place with
-          nothing recorded behind it is a thing a reader is entitled to notice. */}
-      <p className="work-place-meta">
-        {[
-          [place.city, place.country].filter(Boolean).join(", "),
-          place.role_label,
-          // Said plainly rather than left to be noticed: 10,981 queue rows have no
-          // coordinate, and a row listed without one would otherwise send the reader
-          // looking for a pin that was never there.
-          place.mappable === false ? "No coordinate yet — not on the map" : null,
-          typeof place.evidence_count === "number"
-            ? `${place.evidence_count} source${place.evidence_count === 1 ? "" : "s"}`
-            : null,
-        ].filter(Boolean).join(" · ")}
-      </p>
-      {place.source_url && (
-        <a className="work-place-source" href={place.source_url} target="_blank" rel="noopener noreferrer">
-          Where this came from
-        </a>
-      )}
-    </li>
-  );
-}
-
-// UX-7: a block prints its first ten rows; the rest stay on the page, behind one
-// "Show all" toggle, so a work with 900 rows is not 18,000 px of cards on a phone.
-function PlaceList({ rows, hrefFor = () => null, keyFor }) {
-  const { first, rest } = firstAndRest(rows);
-  return (
-    <>
-      <ul className="work-places">
-        {first.map((place) => <PlaceRow key={keyFor(place)} place={place} href={hrefFor(place)} />)}
-      </ul>
-      {rest.length > 0 && (
-        <details className="work-show-all">
-          <summary>Show all {rows.length}</summary>
-          <ul className="work-places">
-            {rest.map((place) => <PlaceRow key={keyFor(place)} place={place} href={hrefFor(place)} />)}
-          </ul>
-        </details>
-      )}
-    </>
-  );
 }
 
 export default async function WorkPage({ params }) {
@@ -131,9 +75,13 @@ export default async function WorkPage({ params }) {
   const caption = stillsCaption({ stills, verified, note });
   const canonical = workPath(work);
   const points = miniMapPoints({ places, candidates });
+  const summary = workSummary({ work, places, candidates, candidatesTotal });
+  const seasons = seasonPages(data);
+  const jsonLd = jsonLdScript(workJsonLd(data));
 
   return (
     <main className="work-page">
+      {jsonLd && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd }} />}
       <header className="work-header">
         <Link className="work-back" href="/">← Map</Link>
         <div className="work-title-row">
@@ -148,7 +96,17 @@ export default async function WorkPage({ params }) {
             <p className="work-coverage">{coverageLine({ places, tally, candidates: candidatesTotal, kind: work.kind })}</p>
           </div>
         </div>
+        {/* Plain text a reader (and a crawler) gets before the map: what we hold, named. */}
+        {summary && <p className="work-summary">{summary}</p>}
         <WorkMiniMap points={points} href={mapLinkFor(points)} title={work.title} />
+        {seasons.length > 0 && (
+          <nav className="work-seasons" aria-label="By season">
+            <span>By season:</span>
+            {seasons.map(({ season }) => (
+              <Link key={season} href={seasonPath(work, season)}>Season {season}</Link>
+            ))}
+          </nav>
+        )}
         {!work.in_graph && (
           <p className="work-note">
             This work is not in our graph — what follows comes from what we could look up live.

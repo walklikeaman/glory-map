@@ -1,9 +1,12 @@
 import "./globals.css";
 
 import OfflineReady from "./components/OfflineReady.jsx";
+import { SITE_URL } from "./lib/site-url.mjs";
 import PageViewTracker from "./components/PageViewTracker.jsx";
 
 export const metadata = {
+  // Resolves every page's relative canonical and card URLs against the production origin.
+  metadataBase: new URL(SITE_URL),
   title: "GloryMap",
   description: "Walk through places from your favourite films, series, and books",
   // "Add to Home Screen" on an iPhone (#114): Safari ignores the manifest's SVG icon and

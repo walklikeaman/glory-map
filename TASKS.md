@@ -81,6 +81,9 @@ Take the first unchecked line that has no open PR. One line = one PR, checked on
 - [ ] G-5 Book places: Wikidata P840 (narrative location) for books, Wikipedia plot sections for place names with a quote, literary plaques; drawn as story settings, never "filmed here" — step 1 (18.12): `scripts/ingest-book-works.mjs` finds 51 books set at a walkable place (Ulysses, The Master and Margarita, Monte Cristo…), dry run only; **writing them waits for Nikita's yes** (new kind of bulk write). Then: Wikipedia plot sections, literary plaques
 - [ ] G-6 Extra sources for single-source places: national film-commission location libraries and open location datasets, one source per PR, licence checked first
 
+**Monetisation plan (Nikita 2026-12-18):**
+- [x] Item 2, SEO (18.12): "Where was X filmed?" titles, canonical, schema.org JSON-LD on work, season, place, city and directory pages; home page readable without JS; season pages `/work/<slug>/season/<n>` from the sources' sentences; sitemap regenerated every 6 h (ISR). Left: a `season` column so season pages see every row (prod migration, Nikita's yes); season URLs in the sitemap
+
 **Monetization plan (Nikita 2026-12-18), item 4:**
 - [ ] Our own view analytics + weekly report (18.12): `/api/track` beacons for page views (path without query, referrer host, utm_source, device, country, daily visitor hash) and search picks/submits with result count; `scripts/analytics-report.mjs` → weekly post in the thread. **Table `analytics_events` waits for Nikita's yes on the prod migration** (20261218150000); until then nothing is stored
 

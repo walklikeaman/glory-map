@@ -16,6 +16,7 @@ import { findCity } from "../../lib/city-gazetteer.mjs";
 import { cityBox, cityCoverage, cityMapPoints, cityWorkLine } from "../../lib/directory.mjs";
 import { workPath } from "../../lib/work-url.mjs";
 import { cityShareModel } from "../../lib/city-share-card.mjs";
+import { cityJsonLd, jsonLdScript, pagedCanonical } from "../../lib/seo.mjs";
 import { SITE_URL } from "../../lib/site-url.mjs";
 import { loadCity, loadCityForPreview } from "../load-city.js";
 
@@ -37,11 +38,16 @@ async function loadCityPoints(city) {
   }
 }
 
-export async function generateMetadata({ params }) {
+export async function generateMetadata({ params, searchParams }) {
   const { slug } = await params;
+  const { page } = (await searchParams) ?? {};
   const city = findCity(slug);
   if (!city) return { title: "Not found · GloryMap" };
   const title = `${city.name} · GloryMap`;
+  // Each page of the list is its own canonical address, page 1 without a query. The page
+  // the route served, not the one asked for: an out-of-range ?page= shows page 1.
+  const served = await loadCity(slug, page).catch(() => null);
+  const canonical = pagedCanonical(`/city/${city.slug}`, served?.page?.page);
   const description = `Films and series with places recorded within ${city.radius_km} km of ${city.name}, each with the source that stated it.`;
   // The share text counts and names what we hold; a slow read keeps the plain line. The
   // picture is opengraph-image.jsx beside this file.
@@ -49,8 +55,9 @@ export async function generateMetadata({ params }) {
   const shared = model?.description ?? description;
   return {
     metadataBase: new URL(SITE_URL),
-    title,
+    title: `Films and series shot in ${city.name}: filming locations · GloryMap`,
     description,
+    alternates: { canonical },
     openGraph: { title, description: shared, url: `/city/${city.slug}`, type: "website", siteName: "GloryMap" },
     twitter: { card: "summary_large_image", title, description: shared },
   };
@@ -72,9 +79,11 @@ export default async function CityPage({ params, searchParams }) {
   const { city, works = [], points = 0, page } = data;
   const base = `/city/${city.slug}`;
   const walkHref = `/?city=${city.slug}`;
+  const jsonLd = jsonLdScript(cityJsonLd({ city, works }));
 
   return (
     <main className="directory-page">
+      {jsonLd && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd }} />}
       <header className="directory-header">
         <Link className="work-back" href="/directory">← Directory</Link>
         <h1>
