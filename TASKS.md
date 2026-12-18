@@ -81,6 +81,9 @@ Take the first unchecked line that has no open PR. One line = one PR, checked on
 - [ ] G-5 Book places: Wikidata P840 (narrative location) for books, Wikipedia plot sections for place names with a quote, literary plaques; drawn as story settings, never "filmed here" — step 1 (18.12): `scripts/ingest-book-works.mjs` finds 51 books set at a walkable place (Ulysses, The Master and Margarita, Monte Cristo…), dry run only; **writing them waits for Nikita's yes** (new kind of bulk write). Then: Wikipedia plot sections, literary plaques
 - [ ] G-6 Extra sources for single-source places: national film-commission location libraries and open location datasets, one source per PR, licence checked first
 
+**Monetisation (plan of 2026-12-18; no ads or partner links in prod until the TMDB licence is settled):**
+- [x] M-3 Tours and hotels slots (18.12): GetYourGuide, Viator and Booking.com links on the place page, the city page and a built film trip, behind `NEXT_PUBLIC_PARTNER_SLOTS` (off by default; `preview` only on preview/dev deploys; `on` shows only partners with an ID). Waits on Nikita: join the programs, then set the IDs and `on` in Vercel
+
 ## QA findings (routine check, 2026-11-03)
 
 - [x] (05.12, fixed: with a work picked, "Known for" names that work, its IMDb rating and "17 places on the map, 6 confirmed"; the queue layer draws nothing for a work-scoped view, which is why it said "Nothing here passes your filters") Map, a picked work: "Known for" says "Nothing here passes your filters" while the work's pins are drawn (seen with Notting Hill over London). The Places list half is fixed (09.11: it now lists the picked work's own places).

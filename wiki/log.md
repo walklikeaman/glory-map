@@ -16,6 +16,19 @@ Tip: `grep "^## \[" log.md | head -20` shows recent activity.
 
 ---
 
+## [2026-12-18] decision | Tours and hotels slots behind a flag, off in production
+
+Monetisation plan item 3. `app/lib/partner-slots.mjs` + `app/components/PartnerSlot.jsx`
+add a "Tours and hotels" block to the place page, the city page and a built film trip
+(GetYourGuide and Viator for tours, Booking.com for hotels). `NEXT_PUBLIC_PARTNER_SLOTS`:
+`off` (default, nothing drawn), `preview` (plain search links, no IDs; only where
+`NEXT_PUBLIC_VERCEL_ENV` is preview or development, an unset value counts as production),
+`on` (only partners with an ID: `NEXT_PUBLIC_GYG_PARTNER_ID`, `NEXT_PUBLIC_VIATOR_PID`
+(+ optional `NEXT_PUBLIC_VIATOR_MCID`), `NEXT_PUBLIC_BOOKING_AID`). Malformed IDs count as
+none. Links carry `rel="sponsored"` and a commission note in `on` mode.
+**Why off:** no ads or partner links in prod until the TMDB commercial licence question is
+settled and Nikita has joined the programs himself. Tours search the city, hotels the place.
+
 ## [2026-12-18] update | Books set at a place you can walk to (G-5, step 1)
 
 New `scripts/ingest-book-works.mjs` (rules in `app/lib/book-places.mjs`): books (literary

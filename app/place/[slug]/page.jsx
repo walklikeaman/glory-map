@@ -24,6 +24,7 @@ import { placeShareModel, placeWhere } from "../../lib/place-share-card.mjs";
 import { SITE_URL } from "../../lib/site-url.mjs";
 import { placeBlocks } from "../../lib/work-card.mjs";
 import { workPath } from "../../lib/work-url.mjs";
+import PartnerSlot from "../../components/PartnerSlot.jsx";
 import { GET as mapPointsRoute } from "../../api/map/points/route.js";
 import { loadAbout } from "../load-about.js";
 import { loadPlace } from "../load-place.js";
@@ -256,6 +257,15 @@ export default async function PlacePage({ params }) {
           </ul>
         </section>
       )}
+
+      {/* Off unless the partner flag is on (monetisation plan item 3). */}
+      <PartnerSlot
+        className="work-block"
+        context="place"
+        name={place.name}
+        city={place.city || where.near?.name}
+        country={place.country || where.near?.country}
+      />
 
       <footer className="work-footer">
         <a href={canonical}>Permanent link to this place</a>

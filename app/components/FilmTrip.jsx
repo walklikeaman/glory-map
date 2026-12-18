@@ -12,6 +12,7 @@ import { Car, Footprints, LoaderCircle, LocateFixed, Route, Ship } from "lucide-
 import { FILM_TOUR_TEMPLATES, findFilmTourTemplate } from "../lib/film-tour-templates.mjs";
 import { FILM_TOUR_BUDGETS, formatTourMinutes, googleMapsTourUrl } from "../lib/film-tour.mjs";
 import { MapMarker, RouteLine } from "./map/layers.jsx";
+import PartnerSlot from "./PartnerSlot.jsx";
 
 const MAP_FILMS = "map";
 const MODE_COLOR = { walk: "#f7b733", car: "#5aa9ff" };
@@ -270,6 +271,13 @@ export default function FilmTripPlanner({ mapLocations = [], mapCenter = null, o
               Open in Google Maps{google.truncated ? " (first 9 stops)" : ""}
             </a>
           )}
+          {/* Off unless the partner flag is on (monetisation plan item 3). A tour from the
+              map's own films has no hub, so it gets the first stop's name. */}
+          <PartnerSlot
+            context="trip"
+            name={template ? template.hub.name : trip.stops[0]?.name}
+            city={template?.hub.name}
+          />
         </div>
       )}
     </section>

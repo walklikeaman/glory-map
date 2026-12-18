@@ -10,6 +10,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import { GET as mapPointsRoute } from "../../api/map/points/route.js";
+import PartnerSlot from "../../components/PartnerSlot.jsx";
 import WorkMiniMap from "../../components/WorkMiniMap.jsx";
 import { findCity } from "../../lib/city-gazetteer.mjs";
 import { cityBox, cityCoverage, cityMapPoints, cityWorkLine } from "../../lib/directory.mjs";
@@ -114,6 +115,9 @@ export default async function CityPage({ params, searchParams }) {
           </li>
         ))}
       </ul>
+
+      {/* Off unless the partner flag is on (monetisation plan item 3). */}
+      <PartnerSlot className="city-partner-slot" context="city" name={city.name} city={city.name} country={city.country} />
 
       {page.pages > 1 && (
         <nav className="directory-pager" aria-label="Pages">
