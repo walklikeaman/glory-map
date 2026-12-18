@@ -145,7 +145,7 @@ export default async function WorkPage({ params }) {
             </h1>
             {/* Coverage before anything else. Thin coverage and a broken page look identical
                 otherwise, and thin is the normal state here. */}
-            <p className="work-coverage">{coverageLine({ places, tally, candidates: candidatesTotal })}</p>
+            <p className="work-coverage">{coverageLine({ places, tally, candidates: candidatesTotal, kind: work.kind })}</p>
           </div>
         </div>
         <WorkMiniMap points={points} href={mapLinkFor(points)} title={work.title} />
