@@ -16,6 +16,28 @@ Tip: `grep "^## \[" log.md | head -20` shows recent activity.
 
 ---
 
+## [2026-12-18] update | Our own view analytics and a weekly report (monetization plan, item 4)
+
+Why not Vercel Web Analytics: the Vercel connector in the cloud only sees the "Nikita's
+projects" team, which has no glory-map project, so nothing could read its numbers for the
+report, and custom events (searches) need a paid plan. So the app counts itself.
+`app/components/PageViewTracker.jsx` sends one beacon per route change to `/api/track`;
+`SearchBox` sends one per pick or submit (never per keystroke), with the result count, so
+"searched and found nothing" is visible. `app/lib/analytics.mjs` keeps a path without its
+query string, a referrer host, utm_source, device, country (Vercel header) and a
+daily-rotating visitor hash (day + IP + UA + server salt). No IP, cookie or account id;
+bots, Do Not Track and Global Privacy Control are skipped; off under `next dev`.
+Sources count only entry views (first view of a page load), so in-app clicks are not
+"direct visits"; referrer and utm_source are read when the tracker module loads, because the
+map rewrites the query string on mount. A search's result count is sent only when both lists
+answered that exact text (else null, not 0). Street addresses are stored as "[адрес]". The
+route takes only same-origin beacons, 60 a minute per IP per instance.
+Table `analytics_events` (migration `20261218150000`, RLS on, no policies, pg_cron trims rows
+older than 13 months) needs Nikita's yes on prod; until then the route answers 204 and
+stores nothing.
+Report: `node scripts/analytics-report.mjs` prints last 7 days vs the 7 before in Russian;
+a weekly scheduled task posts it to the project thread.
+
 ## [2026-12-18] decision | Tours and hotels slots behind a flag, off in production
 
 Monetisation plan item 3. `app/lib/partner-slots.mjs` + `app/components/PartnerSlot.jsx`

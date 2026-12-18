@@ -3,6 +3,8 @@
 import Link from "next/link";
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 
+import { trackEvent } from "./track.js";
+
 // One box, two kinds of answer, two latencies — and the whole design of this component
 // is the refusal to average them (#145).
 //
@@ -49,6 +51,7 @@ function useSuggestions({ value, endpoint, debounceMs, minLength, read }) {
       const body = await response.json();
       if (serial !== serialRef.current) return;
       setState({
+        answers: query,
         rows: read(body),
         status: "ready",
         unavailable: Boolean(body.unavailable),
@@ -58,7 +61,7 @@ function useSuggestions({ value, endpoint, debounceMs, minLength, read }) {
     } catch (error) {
       if (error?.name === "AbortError") return; // superseded by a later keystroke
       if (serial !== serialRef.current) return;
-      setState({ rows: [], status: "ready", unavailable: true, held: null });
+      setState({ answers: query, rows: [], status: "ready", unavailable: true, held: null });
     }
   }, [endpoint, minLength, read]);
 
@@ -172,13 +175,25 @@ export default function SearchBox({
     return () => document.removeEventListener("pointerdown", onDocumentPointerDown);
   }, [open]);
 
+  // One search event per decision (a pick or a submit), never per keystroke. The result
+  // count goes only when both lists answer THIS text: a submit before the answer lands (or
+  // with Wikidata down) is "unknown", not "found nothing".
+  const trackSearch = useCallback((picked) => {
+    const worksKnown = works.status === "ready" && works.answers === value && !works.unavailable;
+    const citiesKnown = query.length < CITY_MIN_LENGTH
+      || (cities.status === "ready" && cities.answers === value && !cities.unavailable);
+    const results = worksKnown && citiesKnown ? works.rows.length + cities.rows.length : null;
+    trackEvent({ kind: "search", query, picked, results });
+  }, [query, value, works, cities]);
+
   const choose = useCallback((option) => {
+    trackSearch(option.kind);
     setOpen(false);
     setActiveKey(null);
     if (option.kind === "work") onPickWork?.(option.row);
     else if (option.kind === "city") onPickCity?.(option.row);
     else onLookupPlace?.(query);
-  }, [onPickWork, onPickCity, onLookupPlace, query]);
+  }, [onPickWork, onPickCity, onLookupPlace, query, trackSearch]);
 
   function handleKeyDown(event) {
     if (event.key === "Escape") {
@@ -221,6 +236,7 @@ export default function SearchBox({
         className="work-search"
         id={formId}
         onSubmit={(event) => {
+          if (query) trackSearch("submit");
           setOpen(false);
           onSubmit?.(event);
         }}
