@@ -1,6 +1,7 @@
 import "./globals.css";
 
 import OfflineReady from "./components/OfflineReady.jsx";
+import PageViewTracker from "./components/PageViewTracker.jsx";
 
 export const metadata = {
   title: "GloryMap",
@@ -28,6 +29,7 @@ export default function RootLayout({ children }) {
       <body>
         {children}
         <OfflineReady />
+        <PageViewTracker />
       </body>
     </html>
   );
