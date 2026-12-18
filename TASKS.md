@@ -85,7 +85,7 @@ Take the first unchecked line that has no open PR. One line = one PR, checked on
 - [x] Item 2, SEO (18.12): "Where was X filmed?" titles, canonical, schema.org JSON-LD on work, season, place, city and directory pages; home page readable without JS; season pages `/work/<slug>/season/<n>` from the sources' sentences; sitemap regenerated every 6 h (ISR). Left: a `season` column so season pages see every row (prod migration, Nikita's yes); season URLs in the sitemap
 
 **Monetization plan (Nikita 2026-12-18), item 4:**
-- [ ] Our own view analytics + weekly report (18.12): `/api/track` beacons for page views (path without query, referrer host, utm_source, device, country, daily visitor hash) and search picks/submits with result count; `scripts/analytics-report.mjs` → weekly post in the thread. **Table `analytics_events` waits for Nikita's yes on the prod migration** (20261218150000); until then nothing is stored
+- [x] Our own view analytics + weekly report (18.12): `/api/track` beacons for page views (path without query, referrer host, utm_source, device, country, daily visitor hash) and search picks/submits with result count; `scripts/analytics-report.mjs` → weekly post in the thread. table `analytics_events` live on prod (migration 20261218150000, Nikita's yes 18.12); weekly post on Mondays
 
 **Monetisation · licences (Nikita 2026-12-18, plan item 1; audit in [docs/tmdb-licence-audit.md](docs/tmdb-licence-audit.md)).** No ads or affiliate links in production until these are done:
 - [x] L-1 Audit every TMDB use and what Wikidata / Commons can replace (18.12). Posters (27k) and stills (123k) have no open replacement (Wikidata P3383 on 1%); genres, years, season counts and ids do
