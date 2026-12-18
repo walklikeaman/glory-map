@@ -28,6 +28,52 @@ Tip: `grep "^## \[" log.md | head -20` shows recent activity.
 - Sitemap letter files revalidate every 6 h (ISR), so the nightly routine's new titles appear the same day with no new routine. A regeneration that fails throws, so the last good file stays served; at build and in dev a failure still ships a partial file. Season pages are not in the sitemap (they would need one read per series); they are linked from the work page.
 **Outcome**: ✅ npm test 2,389 pass; build green; checked with JS off and at 1280 and 390 px (no horizontal scroll); JSON-LD parses on work, season, place and city pages.
 
+## [2026-12-18] update | Our own view analytics and a weekly report (monetization plan, item 4)
+
+Why not Vercel Web Analytics: the Vercel connector in the cloud only sees the "Nikita's
+projects" team, which has no glory-map project, so nothing could read its numbers for the
+report, and custom events (searches) need a paid plan. So the app counts itself.
+`app/components/PageViewTracker.jsx` sends one beacon per route change to `/api/track`;
+`SearchBox` sends one per pick or submit (never per keystroke), with the result count, so
+"searched and found nothing" is visible. `app/lib/analytics.mjs` keeps a path without its
+query string, a referrer host, utm_source, device, country (Vercel header) and a
+daily-rotating visitor hash (day + IP + UA + server salt). No IP, cookie or account id;
+bots, Do Not Track and Global Privacy Control are skipped; off under `next dev`.
+Sources count only entry views (first view of a page load), so in-app clicks are not
+"direct visits"; referrer and utm_source are read when the tracker module loads, because the
+map rewrites the query string on mount. A search's result count is sent only when both lists
+answered that exact text (else null, not 0). Street addresses are stored as "[адрес]". The
+route takes only same-origin beacons, 60 a minute per IP per instance.
+Table `analytics_events` (migration `20261218150000`, RLS on, no policies, pg_cron trims rows
+older than 13 months) needs Nikita's yes on prod; until then the route answers 204 and
+stores nothing.
+Report: `node scripts/analytics-report.mjs` prints last 7 days vs the 7 before in Russian;
+a weekly scheduled task posts it to the project thread.
+
+## [2026-12-18] decision | Tours and hotels slots behind a flag, off in production
+
+Monetisation plan item 3. `app/lib/partner-slots.mjs` + `app/components/PartnerSlot.jsx`
+add a "Tours and hotels" block to the place page, the city page and a built film trip
+(GetYourGuide and Viator for tours, Booking.com for hotels). `NEXT_PUBLIC_PARTNER_SLOTS`:
+`off` (default, nothing drawn), `preview` (plain search links, no IDs; only where
+`NEXT_PUBLIC_VERCEL_ENV` is preview or development, an unset value counts as production),
+`on` (only partners with an ID: `NEXT_PUBLIC_GYG_PARTNER_ID`, `NEXT_PUBLIC_VIATOR_PID`
+(+ optional `NEXT_PUBLIC_VIATOR_MCID`), `NEXT_PUBLIC_BOOKING_AID`). Malformed IDs count as
+none. Links carry `rel="sponsored"` and a commission note in `on` mode.
+**Why off:** no ads or partner links in prod until the TMDB commercial licence question is
+settled and Nikita has joined the programs himself. Tours search the city, hotels the place.
+
+## [2026-12-18] decision | TMDB licence audit before monetisation
+
+**Object**: [docs/tmdb-licence-audit.md](../docs/tmdb-licence-audit.md); `app/lib/wikidata-genres.mjs`; `/api/genres` (`GENRES_SOURCE=wikidata`).
+**Scenario**: Nikita's monetisation plan (ads, affiliate links, ~$2k a month) waits on TMDB's commercial terms. TMDB is free only for non-commercial use, and its terms name ML/AI use.
+**Decisions**:
+- Measured: 29,480 works, 27,345 TMDB posters, 123,456 TMDB stills (62,953 frames), 25,988 TMDB ratings. On a sample of 400 works Wikidata has a poster (P3383) for 1%, any image (P18) for 10%, genre (P136) for 89%, date (P577) for 85%. Posters and stills have no open replacement; metadata does.
+- Genres move first, behind a flag (live: 50–270 ms a call). Tones can differ from TMDB's: The Matrix reads as noir (Wikidata lists "film noir"), The Shining as noir (mystery comes before horror in the tone order).
+- IMDb ratings (5,495 rows) come from IMDb's non-commercial dataset. They have to be hidden before any ad, whatever TMDB says.
+- The email to TMDB is a draft in the doc. Nikita sends it himself.
+**Outcome**: ✅ Audit + L-1..L-6 in TASKS.md; genres flag shipped with tests.
+
 ## [2026-12-18] update | Books set at a place you can walk to (G-5, step 1)
 
 New `scripts/ingest-book-works.mjs` (rules in `app/lib/book-places.mjs`): books (literary

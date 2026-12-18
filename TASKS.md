@@ -84,6 +84,18 @@ Take the first unchecked line that has no open PR. One line = one PR, checked on
 **Monetisation plan (Nikita 2026-12-18):**
 - [x] Item 2, SEO (18.12): "Where was X filmed?" titles, canonical, schema.org JSON-LD on work, season, place, city and directory pages; home page readable without JS; season pages `/work/<slug>/season/<n>` from the sources' sentences; sitemap regenerated every 6 h (ISR). Left: a `season` column so season pages see every row (prod migration, Nikita's yes); season URLs in the sitemap
 
+**Monetization plan (Nikita 2026-12-18), item 4:**
+- [ ] Our own view analytics + weekly report (18.12): `/api/track` beacons for page views (path without query, referrer host, utm_source, device, country, daily visitor hash) and search picks/submits with result count; `scripts/analytics-report.mjs` → weekly post in the thread. **Table `analytics_events` waits for Nikita's yes on the prod migration** (20261218150000); until then nothing is stored
+
+**Monetisation · licences (Nikita 2026-12-18, plan item 1; audit in [docs/tmdb-licence-audit.md](docs/tmdb-licence-audit.md)).** No ads or affiliate links in production until these are done:
+- [x] L-1 Audit every TMDB use and what Wikidata / Commons can replace (18.12). Posters (27k) and stills (123k) have no open replacement (Wikidata P3383 on 1%); genres, years, season counts and ids do
+- [x] L-2 Voice guide genres from Wikidata P136 behind `GENRES_SOURCE=wikidata` (18.12). Next: set it on Vercel, then delete the TMDB branch
+- [ ] L-3 Years from Wikidata P577 first in `backfill-work-years.mjs`; drop the TMDB season-count fallback in `research-locations.mjs`; retire `match-tmdb-by-title.mjs`
+- [ ] L-4 Flag that hides IMDb / OMDb ratings (`imdb`, `rotten_tomatoes`, `metacritic` in `work_ratings`): IMDb's dataset is non-commercial only. Must be on before any ad goes live
+- [ ] L-5 **Nikita:** send the TMDB email (draft at the end of the audit doc) and share the quote
+- [ ] L-6 Only if TMDB says no or the price is too high: one "TMDB images off" switch (kind-icon tiles instead of posters, the place's Commons / Mapillary / visitor photo instead of a frame, stills classifier and scene matcher stopped, TMDB score hidden)
+- [x] M-3 Tours and hotels slots (18.12): GetYourGuide, Viator and Booking.com links on the place page, the city page and a built film trip, behind `NEXT_PUBLIC_PARTNER_SLOTS` (off by default; `preview` only on preview/dev deploys; `on` shows only partners with an ID). Waits on Nikita: join the programs, then set the IDs and `on` in Vercel
+
 ## QA findings (routine check, 2026-11-03)
 
 - [x] (05.12, fixed: with a work picked, "Known for" names that work, its IMDb rating and "17 places on the map, 6 confirmed"; the queue layer draws nothing for a work-scoped view, which is why it said "Nothing here passes your filters") Map, a picked work: "Known for" says "Nothing here passes your filters" while the work's pins are drawn (seen with Notting Hill over London). The Places list half is fixed (09.11: it now lists the picked work's own places).

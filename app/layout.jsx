@@ -2,6 +2,7 @@ import "./globals.css";
 
 import OfflineReady from "./components/OfflineReady.jsx";
 import { SITE_URL } from "./lib/site-url.mjs";
+import PageViewTracker from "./components/PageViewTracker.jsx";
 
 export const metadata = {
   // Resolves every page's relative canonical and card URLs against the production origin.
@@ -31,6 +32,7 @@ export default function RootLayout({ children }) {
       <body>
         {children}
         <OfflineReady />
+        <PageViewTracker />
       </body>
     </html>
   );

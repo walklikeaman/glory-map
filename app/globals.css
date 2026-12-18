@@ -6754,3 +6754,37 @@ figcaption a {
 .time-lens .ghost-button.is-active { border-color: var(--accent); color: var(--accent); }
 .time-lens .ghost-button:disabled { opacity: 0.55; cursor: not-allowed; }
 .time-lens small { color: var(--muted); font-size: 0.74rem; line-height: 1.35; }
+
+/* Tours and hotels slot (monetisation plan item 3): off unless NEXT_PUBLIC_PARTNER_SLOTS
+   turns it on. Quiet on purpose: a row of links, set apart from the film content. */
+.partner-slot {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 0.85rem 1rem;
+}
+.partner-slot h2 { font-size: 1.05rem; margin: 0 0 0.6rem; }
+.partner-slot ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.partner-slot li a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 36px;
+  padding: 0 0.8rem;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  color: var(--gold-strong);
+  font-size: 0.87rem;
+  font-weight: 600;
+  text-decoration: none;
+}
+.partner-slot li a:hover { border-color: var(--gold); }
+.partner-slot-note { color: rgba(236, 232, 225, 0.6); font-size: 0.8rem; margin: 0.6rem 0 0; }
+.city-partner-slot { margin: 1.5rem 0; }
+.film-trip-result .partner-slot { padding: 0.7rem; }
+.film-trip-result .partner-slot h2 { font-size: 0.9rem; }
