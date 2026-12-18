@@ -81,7 +81,13 @@ Take the first unchecked line that has no open PR. One line = one PR, checked on
 - [ ] G-5 Book places: Wikidata P840 (narrative location) for books, Wikipedia plot sections for place names with a quote, literary plaques; drawn as story settings, never "filmed here" — step 1 (18.12): `scripts/ingest-book-works.mjs` finds 51 books set at a walkable place (Ulysses, The Master and Margarita, Monte Cristo…), dry run only; **writing them waits for Nikita's yes** (new kind of bulk write). Then: Wikipedia plot sections, literary plaques
 - [ ] G-6 Extra sources for single-source places: national film-commission location libraries and open location datasets, one source per PR, licence checked first
 
-**Monetisation (plan of 2026-12-18; no ads or partner links in prod until the TMDB licence is settled):**
+**Monetisation · licences (Nikita 2026-12-18, plan item 1; audit in [docs/tmdb-licence-audit.md](docs/tmdb-licence-audit.md)).** No ads or affiliate links in production until these are done:
+- [x] L-1 Audit every TMDB use and what Wikidata / Commons can replace (18.12). Posters (27k) and stills (123k) have no open replacement (Wikidata P3383 on 1%); genres, years, season counts and ids do
+- [x] L-2 Voice guide genres from Wikidata P136 behind `GENRES_SOURCE=wikidata` (18.12). Next: set it on Vercel, then delete the TMDB branch
+- [ ] L-3 Years from Wikidata P577 first in `backfill-work-years.mjs`; drop the TMDB season-count fallback in `research-locations.mjs`; retire `match-tmdb-by-title.mjs`
+- [ ] L-4 Flag that hides IMDb / OMDb ratings (`imdb`, `rotten_tomatoes`, `metacritic` in `work_ratings`): IMDb's dataset is non-commercial only. Must be on before any ad goes live
+- [ ] L-5 **Nikita:** send the TMDB email (draft at the end of the audit doc) and share the quote
+- [ ] L-6 Only if TMDB says no or the price is too high: one "TMDB images off" switch (kind-icon tiles instead of posters, the place's Commons / Mapillary / visitor photo instead of a frame, stills classifier and scene matcher stopped, TMDB score hidden)
 - [x] M-3 Tours and hotels slots (18.12): GetYourGuide, Viator and Booking.com links on the place page, the city page and a built film trip, behind `NEXT_PUBLIC_PARTNER_SLOTS` (off by default; `preview` only on preview/dev deploys; `on` shows only partners with an ID). Waits on Nikita: join the programs, then set the IDs and `on` in Vercel
 
 ## QA findings (routine check, 2026-11-03)
