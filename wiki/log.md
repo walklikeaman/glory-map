@@ -28,6 +28,7 @@ add a "Tours and hotels" block to the place page, the city page and a built film
 none. Links carry `rel="sponsored"` and a commission note in `on` mode.
 **Why off:** no ads or partner links in prod until the TMDB commercial licence question is
 settled and Nikita has joined the programs himself. Tours search the city, hotels the place.
+
 ## [2026-12-18] decision | TMDB licence audit before monetisation
 
 **Object**: [docs/tmdb-licence-audit.md](../docs/tmdb-licence-audit.md); `app/lib/wikidata-genres.mjs`; `/api/genres` (`GENRES_SOURCE=wikidata`).
