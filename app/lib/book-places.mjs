@@ -62,7 +62,7 @@ export function bookPairsQuery({ minSitelinks = MIN_SITELINKS } = {}) {
   FILTER NOT EXISTS { ?place wdt:P150 [] }
   OPTIONAL { ?article schema:about ?book ; schema:isPartOf <https://en.wikipedia.org/> }
   OPTIONAL { ?book wdt:P577 ?date . BIND(YEAR(?date) AS ?year) }
-  SERVICE wikibase:label { bd:serviceParam wikibase:language "en". }
+  SERVICE wikibase:label { bd:serviceParam wikibase:language "en,mul". }
 }`;
 }
 

@@ -43,7 +43,7 @@ export function aboutQuery(qid) {
   return `SELECT ?p ?v ?vLabel ?date ?prec WHERE {
   VALUES ?item { wd:${qid} }
   ${branches.join("\n  UNION ")}
-  SERVICE wikibase:label { bd:serviceParam wikibase:language "en". }
+  SERVICE wikibase:label { bd:serviceParam wikibase:language "en,mul". }
 }`;
 }
 
