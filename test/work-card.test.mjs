@@ -114,6 +114,11 @@ test("places that are only nearby are counted apart from the rest", () => {
 
 test("a work with nothing says that plainly", () => {
   assert.match(coverageLine({ places: [] }), /No places recorded/);
+  // A book's nearby place is nearby rather than in the book, not "in the film" (G-5).
+  const nearby = [place(), { ...place(), routable: false }];
+  assert.match(coverageLine({ places: nearby, kind: "book" }), /1 nearby rather than in the book/);
+  assert.match(coverageLine({ places: nearby, kind: "series" }), /rather than in the series/);
+  assert.match(coverageLine({ places: nearby }), /rather than in the film/);
   assert.match(coverageLine({}), /No places recorded/);
 });
 

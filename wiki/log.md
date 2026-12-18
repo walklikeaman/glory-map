@@ -16,6 +16,24 @@ Tip: `grep "^## \[" log.md | head -20` shows recent activity.
 
 ---
 
+## [2026-12-18] update | Books set at a place you can walk to (G-5, step 1)
+
+New `scripts/ingest-book-works.mjs` (rules in `app/lib/book-places.mjs`): books (literary
+work, novel, play and the like) with 8+ Wikipedia editions whose P840 (narrative location)
+is a place with a point and no population, then only the places that are a structure,
+street, square, park, garden or cemetery (P31/P279*), still stand (no P576) and lie in a
+country (P17). Two small SPARQL queries; one query with P279* on the books timed out.
+**Measured 18.12:** 604 book-place pairs, 378 places, 98 walkable, **51 books**, none in
+the catalogue: Ulysses (Grafton Street, Davy Byrne's pub, O'Connell Bridge…), The Master
+and Margarita (Patriarch Ponds), Monte Cristo (Château d'If), Notre-Dame de Paris,
+Buddenbrooks (Lübeck streets), Nils Holgersson (15 Swedish castles and abbeys), The Tin
+Drum (Gdańsk). Queue: `/mnt/project-files/glorymap-research/books/walkable.json`.
+The write (`--write`, then resolve-works and review-resolved-places) was blocked by the
+auto-mode classifier as a new kind of bulk write: it waits for Nikita's yes. The resolver
+already reads P840 for books and files them as story settings.
+Also: a book's work page said "1 nearby rather than in the film"; `coverageLine` now
+names the book or series.
+
 ## [2026-12-17] update | About this place: facts from Wikidata with their source (G-4)
 
 The place page now has "About this place": what it is (P31, two types at most), architect

@@ -56,7 +56,10 @@ export function placeBlocks(places) {
 // It exists because thin coverage and a broken page look identical otherwise. 39.8% of the
 // works in the queue have exactly one place; a card that shows one pin with no comment
 // invites the reader to assume something failed.
-export function coverageLine({ places, tally, candidates = 0 }) {
+// What to call the work in "nearby rather than in the …": a book is not a film (G-5).
+const WORK_NOUN = { book: "book", series: "series" };
+
+export function coverageLine({ places, tally, candidates = 0, kind }) {
   const all = Array.isArray(places) ? places : [];
   // The number the QUEUE holds, not the number this page prints. They differ on a work
   // with more candidates than a card should list, and printing the display cap as the
@@ -78,7 +81,7 @@ export function coverageLine({ places, tally, candidates = 0 }) {
 
   const parts = [`${all.length} place${all.length === 1 ? "" : "s"}`];
   if (onLocation > 0) parts.push(`${onLocation} filmed on location`);
-  if (nearby > 0) parts.push(`${nearby} nearby rather than in the film`);
+  if (nearby > 0) parts.push(`${nearby} nearby rather than in the ${WORK_NOUN[kind] ?? "film"}`);
   // Counted separately from the places, never added to them: the number before the dot is
   // what we stand behind, and this is what we have not checked.
   if (waiting > 0) parts.push(`${waiting} more unconfirmed`);
