@@ -64,6 +64,19 @@ Lines to take are under "Growth" in [`TASKS.md`](TASKS.md).
 
 ---
 
+## 💶 Now · Monetisation, step 1: licences (Nikita, 2026-12-18)
+**Goal:** ~$2,000 a month in 9–18 months, without breaking a data licence. Nothing
+that earns money (ads, affiliate links) goes live until the TMDB commercial licence is
+settled and the non-commercial IMDb ratings are hidden. The audit
+([docs/tmdb-licence-audit.md](docs/tmdb-licence-audit.md)) found that metadata (genres,
+years, seasons, ids) moves to Wikidata for free, but posters and film stills have no
+open replacement, so the realistic path is a TMDB licence. If the price doesn't work,
+the app can run on place photos and kind icons instead. Lines L-1..L-6 in
+[`TASKS.md`](TASKS.md). The other plan items (SEO pages, affiliate slots behind a flag,
+analytics) run in their own threads.
+
+---
+
 ## 🧹 Now · UX pass (from the 2026-11-03 audit)
 **Goal:** the first screen shows one clear job. Clustered pins, a three-zone panel,
 search on top of the phone map, one home for routes, plain words.
