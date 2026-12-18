@@ -223,3 +223,22 @@ test("a directory with no database is not retried", async () => {
   assert.deepEqual(await worksForLetter("n", { route, wait: noWait }), []);
   assert.equal(calls, 1);
 });
+
+test("a background regeneration that loses a letter throws, so the last good file stays", async () => {
+  const failing = async () => { throw new Error("directory answered 502"); };
+  await assert.rejects(sitemap({ id: "b" }, { loadPlaces: noPlaces, loadWorks: failing, strict: true }));
+  // A places read that fails in a regeneration keeps the last good file too.
+  await assert.rejects(sitemap({ id: "a" }, { loadPlaces: failing, loadWorks: async () => [], strict: true }));
+  // At build (and in dev) the same failure ships the fixed pages rather than failing.
+  const entries = await sitemap({ id: "a" }, { loadPlaces: noPlaces, loadWorks: failing, strict: false });
+  assert.equal(entries.length, 2 + DIRECTORY_LETTERS.length + ALL_CITIES.length);
+});
+
+test("a strict walk throws on a timeout, but not on a directory with no database", async () => {
+  await assert.rejects(placesInTheGraph(async () => Response.json({}, { status: 502 }), { strict: true }));
+  assert.deepEqual(await placesInTheGraph(async () => Response.json({}, { status: 503 }), { strict: true }), []);
+  const films = flakyFilms(Infinity);
+  await assert.rejects(worksForLetter("n", { route: films.route, wait: noWait, strict: true }));
+  const unconfigured = async () => Response.json({ error: "not configured" }, { status: 503 });
+  assert.deepEqual(await worksForLetter("n", { route: unconfigured, wait: noWait, strict: true }), []);
+});

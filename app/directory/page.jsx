@@ -23,7 +23,8 @@ import { retryOn502 } from "../lib/page-load.mjs";
 export const dynamic = "force-dynamic";
 
 export const metadata = {
-  title: "Directory · GloryMap",
+  title: "Where films and series were shot: directory by city and title · GloryMap",
+  alternates: { canonical: "/directory" },
   description:
     "Every film and series we hold a source-backed place for, by city and by letter.",
 };

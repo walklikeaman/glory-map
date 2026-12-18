@@ -21,6 +21,7 @@ import { googleMapsUrl, streetViewUrl } from "../../lib/place-links.mjs";
 import { NEARBY_ZOOM, nearbyBox, nearbyLine, nearbyPlaces } from "../../lib/place-nearby.mjs";
 import { placePath } from "../../lib/place-url.mjs";
 import { placeShareModel, placeWhere } from "../../lib/place-share-card.mjs";
+import { jsonLdScript, placeJsonLd } from "../../lib/seo.mjs";
 import { SITE_URL } from "../../lib/site-url.mjs";
 import { placeBlocks } from "../../lib/work-card.mjs";
 import { workPath } from "../../lib/work-url.mjs";
@@ -58,8 +59,9 @@ export async function generateMetadata({ params }) {
   const description = placeCoverage(data.facts) ?? model.description;
   return {
     metadataBase: new URL(SITE_URL),
-    title,
+    title: `${model.name}: filming location · GloryMap`,
     description,
+    alternates: { canonical: model.path },
     openGraph: { title, description: model.description, url: model.path, type: "website", siteName: "GloryMap" },
     twitter: { card: "summary_large_image", title, description: model.description },
   };
@@ -185,9 +187,11 @@ export default async function PlacePage({ params }) {
   const maps = googleMapsUrl(place);
   const street = streetViewUrl(place);
   const where = placeWhere(place);
+  const jsonLd = jsonLdScript(placeJsonLd({ place, facts }));
 
   return (
     <main className="work-page">
+      {jsonLd && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd }} />}
       <header className="work-header">
         <Link className="work-back" href="/">← Map</Link>
         <h1>{place.name}</h1>

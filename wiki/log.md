@@ -16,6 +16,18 @@ Tip: `grep "^## \[" log.md | head -20` shows recent activity.
 
 ---
 
+## [2026-12-18] update | SEO pages "Where was X filmed?" (monetisation item 2)
+**Object**: `app/lib/seo.mjs` (+ `test/seo.test.mjs`); `app/page.jsx` + `app/HomeClient.jsx` (home intro); `app/work/[slug]/season/[season]/page.jsx` (new); work, place, city, directory pages (titles, canonical, JSON-LD); `app/sitemap.js` (ISR); `app/components/WorkPlaceList.jsx` (rows moved out of the work page).
+**Scenario**: Nikita's monetisation plan, item 2: server-rendered "Where was X filmed" pages for each film, season, place and city, with sitemap, canonical and structured data, readable without JS. Work, place and city pages were already server-rendered; the home page showed only "Loading the London map..." without JS, nothing had a canonical or JSON-LD, seasons had no page, and the sitemap was built only at deploy.
+**Decisions**:
+- Home: a server-rendered intro (h1, what the site is, links to all 59 cities and the directory) under the client map; `body:has(.scene-shell) .home-intro {display:none}` hides it once the map mounts. No JS: the spinner is dropped by a `<noscript>` style.
+- Titles ask the search question: "Where was The Crown (2016) filmed? Filming locations"; a book is "Where is X set?". A work page opens with a plain summary that names the first confirmed places and counts unconfirmed ones as unconfirmed.
+- Season pages `/work/<slug>/season/<n>` read the season from the source's own sentence ("season 4", "seasons 5 and 6", "season five", "S02E05"), so no migration. Only for a series split across 2+ seasons; anything else is a 404. They draw on the rows `/api/work` returns (candidates capped at 60), so a long series may miss some rows. A `season` column would be the proper fix (prod migration, Nikita's yes).
+- JSON-LD: Movie/TVSeries/Book with confirmed places only (`locationCreated`, `contentLocation` for books), TVSeason, Place with `subjectOf`, CollectionPage for a city, BreadcrumbList everywhere, WebSite on home. Candidates stay out.
+- Canonical on every page via `metadataBase` in the layout; paged city and letter pages use the page the route actually served (out-of-range `?page=` → bare address).
+- Sitemap letter files revalidate every 6 h (ISR), so the nightly routine's new titles appear the same day with no new routine. A regeneration that fails throws, so the last good file stays served; at build and in dev a failure still ships a partial file. Season pages are not in the sitemap (they would need one read per series); they are linked from the work page.
+**Outcome**: ✅ npm test 2,389 pass; build green; checked with JS off and at 1280 and 390 px (no horizontal scroll); JSON-LD parses on work, season, place and city pages.
+
 ## [2026-12-18] update | Books set at a place you can walk to (G-5, step 1)
 
 New `scripts/ingest-book-works.mjs` (rules in `app/lib/book-places.mjs`): books (literary
