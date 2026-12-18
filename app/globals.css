@@ -4963,6 +4963,22 @@ figcaption a {
   .place-about dl > div { grid-template-columns: 1fr; }
 }
 
+/* "Based on" / "Adapted as" on the work page: a sentence per source, a list of adaptations
+   in the same rows as "Also on foot from here". */
+.work-adaptation p { margin: 0 0 0.35rem; }
+.work-adaptation a, .work-adaptations li a { color: inherit; text-underline-offset: 2px; }
+.work-adaptation-settings { color: rgba(236, 232, 225, 0.75); font-size: 0.92rem; }
+.work-adaptations h3 { margin: 1rem 0 0.3rem; font-size: 1rem; }
+.work-adaptations ul { list-style: none; margin: 0; padding: 0; }
+.work-adaptations li {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.6rem 0;
+  border-top: 1px solid rgba(236, 232, 225, 0.1);
+}
+.work-adaptations li span { color: rgba(236, 232, 225, 0.6); font-size: 0.87rem; }
+
 /* "Near London" leads to the city page; it reads as part of the line, not as a button. */
 .place-where a {
   color: inherit;

@@ -17,6 +17,7 @@
 
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { Suspense } from "react";
 
 import WorkMiniMap from "../../components/WorkMiniMap.jsx";
 import { PlaceList } from "../../components/WorkPlaceList.jsx";
@@ -28,6 +29,7 @@ import { workIdFromSlug, workPath } from "../../lib/work-url.mjs";
 import { jsonLdScript, seasonPages, seasonPath, workJsonLd, workSeoTitle, workSummary } from "../../lib/seo.mjs";
 import { SITE_URL } from "../../lib/site-url.mjs";
 import { workShareModel } from "../../lib/work-share-card.mjs";
+import { loadAdaptations } from "../load-adaptations.js";
 import { loadWorkById } from "../load-work.js";
 
 export const dynamic = "force-dynamic";
@@ -60,6 +62,59 @@ export async function generateMetadata({ params }) {
     openGraph: { title, description: model.description, url: model.path, type: "website", siteName: "GloryMap" },
     twitter: { card: "summary_large_image", title, description: model.description },
   };
+}
+
+const WORK_NOUN = { book: "book", series: "series" };
+
+// A link to our page when we hold it, else to Wikidata in a new tab.
+function WorkLink({ item }) {
+  return item.internal
+    ? <Link href={item.url}>{item.title}</Link>
+    : <a href={item.url} target="_blank" rel="noopener noreferrer">{item.title}</a>;
+}
+
+// "Based on" and "Adapted as" (Nikita, 18.12): the book a film comes from, with the places
+// on our map where the book sets its story, and the other way round. Nothing when Wikidata
+// has nothing or is slow.
+async function WorkAdaptations({ work }) {
+  const linked = await loadAdaptations(work);
+  if (!linked) return null;
+  const noun = WORK_NOUN[work.kind] ?? "film";
+  return (
+    <section className="work-block work-adaptations" aria-label="Based on and adapted as">
+      <h2>{linked.basedOn.length > 0 ? "Based on" : "Adapted as"}</h2>
+      <p className="work-block-note">From Wikidata. Titles we hold open their page here.</p>
+      {linked.basedOn.map((source) => (
+        <div key={source.qid} className="work-adaptation">
+          <p>This {noun} is based on <WorkLink item={source} />.</p>
+          {source.settings.length > 0 && (
+            <p className="work-adaptation-settings">
+              {"Where that story is set, on this map: "}
+              {source.settings.map((setting, index) => (
+                <span key={setting.qid}>
+                  {index > 0 && ", "}
+                  <Link href={setting.url}>{setting.name}</Link>
+                </span>
+              ))}
+            </p>
+          )}
+        </div>
+      ))}
+      {linked.adaptations.length > 0 && (
+        <>
+          {linked.basedOn.length > 0 && <h3>Adapted as</h3>}
+          <ul>
+            {linked.adaptations.map((item) => (
+              <li key={item.qid}>
+                <WorkLink item={item} />
+                {item.year && <span>{item.year}</span>}
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+    </section>
+  );
 }
 
 export default async function WorkPage({ params }) {
@@ -146,6 +201,11 @@ export default async function WorkPage({ params }) {
         </section>
       ))}
 
+      {/* Streamed: Wikidata is asked live, and the page must not wait for it. */}
+      <Suspense fallback={null}>
+        <WorkAdaptations work={work} />
+      </Suspense>
+
       {candidates.length > 0 && (
         // Set apart with the same treatment distance 2 gets, and for the same reason: a
         // reader must never mistake a row nobody has checked for one we stand behind.
@@ -173,7 +233,7 @@ export default async function WorkPage({ params }) {
       )}
 
       <footer className="work-footer">
-        <a href={canonical}>Permanent link to this film</a>
+        <a href={canonical}>Permanent link to this {WORK_NOUN[work.kind] ?? "film"}</a>
         {" · "}
         {/* The way out of a single card and into the rest of the catalogue. Without it a
             shared link is a dead end: the reader has one film and no way to learn there

@@ -74,6 +74,29 @@ settled and Nikita has joined the programs himself. Tours search the city, hotel
 - The email to TMDB is a draft in the doc. Nikita sends it himself.
 **Outcome**: ✅ Audit + L-1..L-6 in TASKS.md; genres flag shipped with tests.
 
+## [2026-12-18] update | Book places written; films linked to their books; P915 backfill
+
+Nikita said yes (18.12) to three things, all done here:
+- **51 books written** (`ingest-book-works.mjs --write`), resolved (306 links, 300 places,
+  569 evidence rows), then `review-resolved-places --write`: 113 new places verified.
+- **Films we hold that Wikidata says were filmed at one of our places, but unlinked.**
+  New read-only `scripts/find-unlinked-filmed-at.mjs`: only verified places with a point,
+  building or street precision (New York City alone named 2,000+ works on the first run;
+  some pending rows are regions with a "street" precision). 957 pairs, 856 works, in
+  `/mnt/project-files/glorymap-backfill/2026-12-18-p915-links.json`; the links are made
+  by `resolve-works --wikidata` in batches of 100, then the review step. Pinewood Studios
+  is 543 of the pairs (studio links, filed as studio by the resolver).
+- **"Based on" / "Adapted as" on the work page** (`app/lib/work-adaptations.mjs`): P144
+  both ways, read live, cached a day, streamed. A film names its book and the book's
+  story settings that are on our map (The Master and Margarita 2024 → Patriarch Ponds,
+  Alexander Garden…); a book lists the adaptations we hold (Les Misérables → six films).
+**Gotchas:** Wikidata moved many English labels to `mul`: with `language "en"` the label
+service returned Q102438 (the Harry Potter film) as a bare Q-id. Use `"en,mul"`; 225
+`works` rows are titled like `Q123` today (older ingests), a cleanup for the data
+routine. `P31/P279?` on the adaptations made a cold query 11-14 s; direct types answer
+in under 0.5 s. Hamlet (hundreds of adaptations) still takes ~13 s cold and shows no
+section until Wikidata has the answer cached.
+
 ## [2026-12-18] update | Books set at a place you can walk to (G-5, step 1)
 
 New `scripts/ingest-book-works.mjs` (rules in `app/lib/book-places.mjs`): books (literary
