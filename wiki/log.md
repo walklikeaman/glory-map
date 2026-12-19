@@ -16,6 +16,18 @@ Tip: `grep "^## \[" log.md | head -20` shows recent activity.
 
 ---
 
+## [2026-12-19] update | Book places quoted from the plot (G-5 step 2)
+**Object**: `app/lib/book-place-quotes.mjs`, `app/work/load-story-quotes.js`, work page `BookStory` and `SourceSettings`, `test/book-place-quotes.test.mjs`
+**Scenario**: Nikita (18.12) wants a film's card to say what the book tells about a place. Books now link to their real settings (P840), but nothing said what happens there.
+**Decisions**:
+- The English Wikipedia plot summary of the book is read (top-level Plot/Synopsis/Summary/Setting/Story only, so a film's nested "=== Plot ===" is never used), split into sentences, and the first sentence naming each place is quoted. A sentence is quoted once; a long one is cut around the name to the 45-word quote limit.
+- Names are matched case-sensitively and as whole words: our name, plus variants without "The", house numbers, "of X" and "de/in X" suffixes, plus Wikidata labels, aliases and the enwiki title of the place, but only Wikidata names of two words or more ("The City" would quote any "City…").
+- Only verified, walkable (point/building/street) places with relation `narrative_location`: Middle-earth and Mordor are verified story places with no point and stay out.
+- Credit links the exact article revision, CC BY-SA 4.0, and says the words are Wikipedia's summary, not the book's.
+- Plot text and place names cached a day (`book-plot-v1`, `place-names-v1`); a failure is not cached and the page simply shows no quotes.
+**Outcome**: ✅ Measured on 19 of the 51 books: 13 quotes for 84 linked places (Ulysses 3, Monte Cristo, Journey to the Centre of the Earth, Anne of Green Gables, The Tin Drum). Plot summaries rarely name real streets, so plaques and other sources stay the next step. Wikipedia answers 429 from the cloud (~1 article a minute); Vercel caches per book per day.
+**Note**: "Heaven" (Q5694616, a London nightclub) is linked to Memnoch the Devil as its setting; that P840 link looks wrong and should be checked by the data routine.
+
 ## [2026-12-18] update | SEO pages "Where was X filmed?" (monetisation item 2)
 **Object**: `app/lib/seo.mjs` (+ `test/seo.test.mjs`); `app/page.jsx` + `app/HomeClient.jsx` (home intro); `app/work/[slug]/season/[season]/page.jsx` (new); work, place, city, directory pages (titles, canonical, JSON-LD); `app/sitemap.js` (ISR); `app/components/WorkPlaceList.jsx` (rows moved out of the work page).
 **Scenario**: Nikita's monetisation plan, item 2: server-rendered "Where was X filmed" pages for each film, season, place and city, with sitemap, canonical and structured data, readable without JS. Work, place and city pages were already server-rendered; the home page showed only "Loading the London map..." without JS, nothing had a canonical or JSON-LD, seasons had no page, and the sitemap was built only at deploy.

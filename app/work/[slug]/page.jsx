@@ -30,6 +30,8 @@ import { jsonLdScript, seasonPages, seasonPath, workJsonLd, workSeoTitle, workSu
 import { SITE_URL } from "../../lib/site-url.mjs";
 import { workShareModel } from "../../lib/work-share-card.mjs";
 import { loadAdaptations } from "../load-adaptations.js";
+import { loadBookPlaces, loadStoryQuotes } from "../load-story-quotes.js";
+import { WIKIPEDIA_LICENSE } from "../../lib/wikipedia-source.mjs";
 import { loadWorkById } from "../load-work.js";
 
 export const dynamic = "force-dynamic";
@@ -73,6 +75,53 @@ function WorkLink({ item }) {
     : <a href={item.url} target="_blank" rel="noopener noreferrer">{item.title}</a>;
 }
 
+// The sentence of the book's Wikipedia plot summary that names each place (G-5 step 2). The
+// words are Wikipedia's summary, not the book's, and the credit says so.
+function StoryQuotes({ result, places, linkPlaces = true }) {
+  if (!result) return null;
+  const quoted = places.filter((place) => result.quotes[place.key]);
+  if (quoted.length === 0) return null;
+  return (
+    <div className="work-story-quotes">
+      <ul>
+        {quoted.map((place) => (
+          <li key={place.key}>
+            {linkPlaces ? <Link href={place.url}>{place.name}</Link> : <strong>{place.name}</strong>}
+            <q>{result.quotes[place.key]}</q>
+          </li>
+        ))}
+      </ul>
+      <p className="work-story-credit">
+        {"From the plot summary of "}
+        <a href={result.source.url} target="_blank" rel="noopener noreferrer">{result.source.title}</a>
+        {" on Wikipedia, "}
+        <a href={WIKIPEDIA_LICENSE.url} target="_blank" rel="noopener noreferrer">{WIKIPEDIA_LICENSE.name}</a>.
+      </p>
+    </div>
+  );
+}
+
+// A book's own page: how its story reaches the places we list for it.
+async function BookStory({ work }) {
+  if (work.kind !== "book" || !work.wikidata_id) return null;
+  const places = (await loadBookPlaces(work.id)).map((place) => ({ ...place, url: placePath(place) }));
+  const result = await loadStoryQuotes(work.wikidata_id, places);
+  if (!result) return null;
+  return (
+    <section className="work-block work-story" aria-label="Where the story goes">
+      <h2>Where the story goes</h2>
+      <StoryQuotes result={result} places={places} />
+    </section>
+  );
+}
+
+// A film based on a book: the book's settings on our map, each with its plot sentence.
+async function SourceSettings({ source }) {
+  const places = source.settings.map((setting) => ({ key: setting.qid, qid: setting.qid, name: setting.name, url: setting.url }));
+  const result = await loadStoryQuotes(source.qid, places);
+  return <StoryQuotes result={result} places={places} />;
+}
+
 // "Based on" and "Adapted as" (Nikita, 18.12): the book a film comes from, with the places
 // on our map where the book sets its story, and the other way round. Nothing when Wikidata
 // has nothing or is slow.
@@ -97,6 +146,11 @@ async function WorkAdaptations({ work }) {
                 </span>
               ))}
             </p>
+          )}
+          {source.settings.length > 0 && (
+            <Suspense fallback={null}>
+              <SourceSettings source={source} />
+            </Suspense>
           )}
         </div>
       ))}
@@ -204,6 +258,9 @@ export default async function WorkPage({ params }) {
       {/* Streamed: Wikidata is asked live, and the page must not wait for it. */}
       <Suspense fallback={null}>
         <WorkAdaptations work={work} />
+      </Suspense>
+      <Suspense fallback={null}>
+        <BookStory work={work} />
       </Suspense>
 
       {candidates.length > 0 && (
