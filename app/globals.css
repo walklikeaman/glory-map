@@ -6804,3 +6804,20 @@ figcaption a {
 .city-partner-slot { margin: 1.5rem 0; }
 .film-trip-result .partner-slot { padding: 0.7rem; }
 .film-trip-result .partner-slot h2 { font-size: 0.9rem; }
+
+/* G-5 step 2: a book's plot sentence for each of its places. */
+.work-story-quotes ul { list-style: none; margin: 0.5rem 0 0; padding: 0; }
+.work-story-quotes li { margin: 0 0 0.6rem; }
+.work-story-quotes li a, .work-story-quotes li strong { display: block; color: inherit; font-weight: 600; text-underline-offset: 2px; }
+.work-story-quotes q {
+  display: block;
+  margin-top: 0.2rem;
+  padding-left: 0.7rem;
+  border-left: 2px solid rgba(236, 232, 225, 0.25);
+  color: rgba(236, 232, 225, 0.82);
+  font-size: 0.92rem;
+  line-height: 1.45;
+}
+.work-story-credit { margin: 0.2rem 0 0; color: rgba(236, 232, 225, 0.55); font-size: 0.8rem; }
+.work-story-credit a { color: inherit; }
+.work-adaptations .work-story-quotes li { display: block; padding: 0; border-top: 0; }
