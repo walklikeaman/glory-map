@@ -5560,6 +5560,11 @@ figcaption a {
 .notable-here .notable-row:focus-visible { background: rgba(255, 255, 255, 0.06); }
 .notable-here .notable-row[disabled] { cursor: default; }
 .notable-here .notable-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* A long title gives way, the number and its source never do: with "TMDB" beside every
+   score (L-4) the rating ran off the panel's edge on a phone. */
+.notable-here li, .notable-here .notable-row { min-width: 0; }
+.notable-here .notable-title { min-width: 0; flex: 0 1 auto; }
+.notable-here .notable-year, .notable-here .notable-rating { flex-shrink: 0; white-space: nowrap; }
 /* The provenance of the whole list, once, rather than the same mark repeated on five rows
    that are all the same kind of claim. */
 .notable-note {

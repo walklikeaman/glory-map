@@ -24,6 +24,8 @@
 //
 // which is the order a person would give if asked what Los Angeles is known for.
 
+import { shownSources } from "./rating-licence.mjs";
+
 // Below this the rating is not a measurement, it is a handful of opinions. 165 voters
 // decide a score to one decimal place, and that score should not be allowed to rank
 // anything. Excluded outright rather than down-weighted: a list called "worth seeing"
@@ -67,7 +69,8 @@ export const MIN_VOTES_BY_SOURCE = Object.freeze({
 // for" kept 3.2 of the same five films on average, and what it swapped in was famous too
 // — Lucifer and Harry Potter where IMDb had The Usual Suspects and Batman Begins. A
 // different audience's taste, not a worse list.
-export const RANKED_SOURCES = Object.freeze(["imdb", "tmdb"]);
+// That switch is now NEXT_PUBLIC_RATINGS=open (L-4, app/lib/rating-licence.mjs).
+export const RANKED_SOURCES = Object.freeze(shownSources(["imdb", "tmdb"]));
 
 // Which public rating this film is ranked by, and from where.
 //
@@ -216,16 +219,24 @@ export function pickedWorkNotable(work, locations, ratings = null) {
     .filter((position) => Array.isArray(position) && position.every(Number.isFinite))
     .map(([lat, lng]) => ({ lat, lng }));
   if (!places.length) return null;
-  // The profile's scores are on one 0–100 scale; the map's films carry IMDb's own 0–10.
-  const imdb = Array.isArray(ratings) ? ratings.find((rating) => rating?.source === "imdb") : null;
-  const score = numberOrNull(imdb?.score);
+  // The profile's scores are on one 0–100 scale; the map's films carry each source's own
+  // 0–10. TMDB is carried too, so the row still has a number when IMDb is switched off (L-4).
+  const find = (source) => (Array.isArray(ratings) ? ratings.find((rating) => rating?.source === source) : null);
+  const tenths = (row) => {
+    const score = numberOrNull(row?.score);
+    return score === null ? null : Math.round(score) / 10;
+  };
+  const imdb = find("imdb");
+  const tmdb = find("tmdb");
   return {
     work_id: work.id,
     title: work.title,
     year: work.year ?? null,
     kind: work.kind ?? null,
-    imdb: score === null ? null : Math.round(score) / 10,
+    imdb: tenths(imdb),
     imdb_votes: numberOrNull(imdb?.votes),
+    tmdb: tenths(tmdb),
+    tmdb_votes: numberOrNull(tmdb?.votes),
     places,
   };
 }

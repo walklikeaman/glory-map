@@ -16,6 +16,16 @@ Tip: `grep "^## \[" log.md | head -20` shows recent activity.
 
 ---
 
+## [2026-12-20] decision | One switch hides IMDb, RT and Metacritic ratings (L-4)
+**Object**: `app/lib/rating-licence.mjs`; `/api/work`, `/api/map/works`, `/api/map/points`; `RANKED_SOURCES` and `pickedWorkNotable` in `notable-here.mjs`; IMDb slider in `SceneMapApp.jsx`; tests `rating-licence*.test.mjs`
+**Scenario**: The licence audit (18.12) found IMDb's ratings come from a non-commercial dataset and RT/Metacritic from OMDb on the same terms. They must be gone before any ad or affiliate link goes live.
+**Decisions**:
+- `NEXT_PUBLIC_RATINGS=open` keeps only TMDB everywhere: API answers, map film rows (scrubbed even if an old SQL function returns IMDb), the work page, "Known for" (ranks by TMDB alone; the SQL already honours `p_rating_sources`) and the IMDb filter (hidden, old `?imdb=` links ignored instead of emptying the map).
+- `NEXT_PUBLIC_PARTNER_SLOTS=on` turns it on too, so nobody can launch partner links and forget the second flag. `preview` does not.
+- Off by default: nothing changes on prod until the variable is set. NEXT_PUBLIC_ so the browser bundle and the server read the same value (needs a redeploy to change).
+- A picked work now carries its TMDB score as well, so "Known for" still has a number; the rating span is guarded so a work with no score no longer throws.
+**Outcome**: ✅ Local prod build with the flag: Monte Cristo (2002) shows only "7.7/10 TMDB" (DB holds IMDb too), map "Known for" ranks with TMDB labels, `?imdb=8` leaves the map full, no IMDb slider, no page errors at 1440 and 390 px. Fixed on the way: the TMDB tag ran off the panel on a phone (titles now shrink first).
+
 ## [2026-12-19] update | Book places quoted from the plot (G-5 step 2)
 **Object**: `app/lib/book-place-quotes.mjs`, `app/work/load-story-quotes.js`, work page `BookStory` and `SourceSettings`, `test/book-place-quotes.test.mjs`
 **Scenario**: Nikita (18.12) wants a film's card to say what the book tells about a place. Books now link to their real settings (P840), but nothing said what happens there.

@@ -186,6 +186,10 @@ import { PIN_LEGEND, pinHtml, pinSize } from "../lib/map-pin.mjs";
 // two, not a theme.
 const VECTOR_FALLBACK_URL = "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
 import { RATING_LABELS } from "../lib/work-ratings.mjs";
+import { isRatingSourceShown } from "../lib/rating-licence.mjs";
+
+// L-4: off when NEXT_PUBLIC_RATINGS=open (or partner slots are on).
+const IMDB_RATINGS_SHOWN = isRatingSourceShown("imdb");
 
 // The camera code loads only when someone opens "Recreate this shot" (#50).
 const ShotSync = dynamic(() => import("./ShotSync.jsx"), { ssr: false });
@@ -1128,7 +1132,10 @@ export default function SceneMapApp() {
   // The public score, independent of the reader's own. "Films I rated 8 AND the world
   // rated 7.5" is a real question and neither filter answers it alone. It works without a
   // library, which the reader's own cannot.
-  const [minImdb, setMinImdb] = useState(initialFilters.minImdb);
+  const [minImdbSetting, setMinImdb] = useState(initialFilters.minImdb);
+  // With IMDb's ratings off for licence reasons (L-4) the bar has nothing to measure: it is
+  // hidden, and an old `?imdb=8` link no longer empties the map.
+  const minImdb = IMDB_RATINGS_SHOWN ? minImdbSetting : NO_MINIMUM;
   const [graphKinds, setGraphKinds] = useState(initialFilters.kinds);   // [] = every kind
   const [graphWorkId, setGraphWorkId] = useState(initialFilters.workId); // "" = the whole library
   const [pickedWork, setPickedWork] = useState(null); // { work_id, title } from the search box
@@ -4549,6 +4556,7 @@ export default function SceneMapApp() {
                 </label>
               )}
 
+              {IMDB_RATINGS_SHOWN && (
               <label className="list-control is-slider">
                 <span>
                   IMDb
@@ -4570,6 +4578,7 @@ export default function SceneMapApp() {
                   }}
                 />
               </label>
+              )}
 
               {/* Only the consequences, and only when there are any. The note used to open by
                   repeating the sort select's own current value back at the reader — the one
@@ -4673,12 +4682,14 @@ export default function SceneMapApp() {
                                 on the map and TMDB for the 122 it has nothing on; a rating whose
                                 source is hidden is the same failure as a place without one. IMDb
                                 is unmarked because it is the default the filter above names. */}
-                            <span className="notable-rating">
-                              {rating.score.toFixed(1)}
-                              {rating.source !== "imdb" && (
-                                <small className="notable-rating-source">{RATING_LABELS[rating.source] ?? rating.source}</small>
-                              )}
-                            </span>
+                            {rating && (
+                              <span className="notable-rating">
+                                {rating.score.toFixed(1)}
+                                {rating.source !== "imdb" && (
+                                  <small className="notable-rating-source">{RATING_LABELS[rating.source] ?? rating.source}</small>
+                                )}
+                              </span>
+                            )}
                           </button>
                           {/* A film seen only on a backlot is a different answer from one seen on
                               the street, and it is said before anybody walks. */}

@@ -16,6 +16,7 @@ import {
   sourceLinks,
 } from "../../lib/work-profile.mjs";
 import { selectWorkCandidates } from "../../lib/submission-places.mjs";
+import { shownRatings } from "../../lib/rating-licence.mjs";
 import { needsEnglish, textKey, withEnglishName } from "../../lib/display-language.mjs";
 import { posterUrlFor, POSTER_SIZES } from "../../lib/work-artwork.mjs";
 import { selectTmdbBackdrops, tmdbImageUrl, tmdbUrlForSurface } from "../../lib/tmdb-images.mjs";
@@ -342,7 +343,8 @@ export function createWorkProfileHandler({
         in_graph: Boolean(work),
       },
       links: sourceLinks({ ...work, kind: stillsKey.kind, tmdb_id: stillsKey.tmdbId }),
-      ratings: profileRatings(ratings),
+      // IMDb, RT and Metacritic leave every answer once NEXT_PUBLIC_RATINGS=open (L-4).
+      ratings: profileRatings(shownRatings(ratings)),
       places: summarised.map((place) => withEnglishName(place, english)),
       tally: placeTally(summarised),
       // Kept out of `places` on purpose. A fact has an identity, a subject and a degree

@@ -242,6 +242,7 @@ test("with a work picked, Known for names that work, with its places and its IMD
   const film = pickedWorkNotable(work, locations, ratings);
   assert.deepEqual(film, {
     work_id: "w1", title: "Spectre", year: 2015, kind: "film", imdb: 6.8, imdb_votes: 501548,
+    tmdb: 6.6, tmdb_votes: 11484,
     places: [{ lat: 19.43, lng: -99.13 }, { lat: 51.5, lng: -0.12 }],
   });
   assert.equal(ratingOf(film).score, 6.8);
