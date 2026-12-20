@@ -8,6 +8,7 @@ import {
   viewportCenter,
 } from "../../../lib/map-points.mjs";
 import { RANKED_SOURCES } from "../../../lib/notable-here.mjs";
+import { scrubFilmRatings } from "../../../lib/rating-licence.mjs";
 import { localiseMapRows, stringsToLookUp, textKey, workIdsOf } from "../../../lib/display-language.mjs";
 import { tmdbUrlForSurface } from "../../../lib/tmdb-images.mjs";
 import { imdbUrl } from "../../../lib/work-ratings.mjs";
@@ -197,7 +198,8 @@ export function createMapPointsHandler({
       const readable = await localise(reader, { rows, fictional, nearest, candidateRows }, logError);
 
       return Response.json(buildMapResponse(
-        query, readable.rows, readable.fictional, readable.nearest, readable.candidateRows,
+        query, scrubFilmRatings(readable.rows), readable.fictional, readable.nearest,
+        scrubFilmRatings(readable.candidateRows),
       ), {
         headers: { "Cache-Control": "public, s-maxage=60, stale-while-revalidate=300" },
       });

@@ -4,6 +4,7 @@ import { graphFailureReason } from "../points/route.js";
 import { parseKindsParam } from "../../../lib/map-points.mjs";
 import { posterUrlFor } from "../../../lib/work-artwork.mjs";
 import { imdbUrl, rottenTomatoesUrl } from "../../../lib/work-ratings.mjs";
+import { shownRatings } from "../../../lib/rating-licence.mjs";
 
 export const runtime = "nodejs";
 
@@ -66,7 +67,8 @@ export function createMapWorksHandler({
             poster_thumb_url: posterUrlFor(row.poster_path, "searchSuggestion"),
             // Each rating keeps its source's own wording and a link back to it —
             // a score with no attribution is just a number we ask people to trust.
-            ratings: Array.isArray(row.ratings) ? row.ratings : [],
+            // Only the sources the licence allows (L-4: NEXT_PUBLIC_RATINGS=open).
+            ratings: shownRatings(row.ratings),
             imdb_url: imdbUrl(row.imdb_id),
             rotten_tomatoes_url: rottenTomatoesUrl(row.rt_path),
           })),
