@@ -17,8 +17,8 @@ wrong production without an error. Never print the key.
 ## 1. TMDB ids for 875 works
 
 Source: `data/tmdb-match/matches.json` (the `imdb_exact` / `title_year_unique` rows of the
-`candidates.json` that `scripts/match-tmdb-by-title.mjs` writes)
-(read-only; rules in `app/lib/tmdb-title-match.mjs`). Write only the rows where
+`candidates.json` that `scripts/match-tmdb-by-title.mjs` wrote; the script and
+`app/lib/tmdb-title-match.mjs` were retired 21.12 by the licence audit, L-3, and live in git history). Write only the rows where
 `duplicate_of_existing` and `claimed_twice` are both false: 875 of 943.
 
 For each row:

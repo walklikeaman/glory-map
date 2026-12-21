@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { yearFromFindPayload } from "../scripts/backfill-work-years.mjs";
+import { earliestYears, yearFromFindPayload, yearsByImdbQuery, yearsByQidQuery } from "../scripts/backfill-work-years.mjs";
 
 // TMDB's `find` answers with a bag of arrays, one per media type, and the id we ask about
 // lands in exactly one of them. These are the shapes it actually returns.
@@ -56,4 +56,41 @@ test("a film wins over a series when both answer", () => {
     }),
     1982,
   );
+});
+
+// Wikidata P577 first (L-3).
+const at = (id, date, key = "item") => ({
+  [key]: { value: key === "item" ? `http://www.wikidata.org/entity/${id}` : id },
+  date: { value: date },
+});
+
+test("Wikidata gives the earliest P577 year per work", () => {
+  const years = earliestYears([
+    at("Q1", "2015-10-26T00:00:00Z"), at("Q1", "2015-11-06T00:00:00Z"), at("Q1", "2014-09-01T00:00:00Z"),
+    at("Q2", "1999-03-31T00:00:00Z"),
+  ]);
+  assert.deepEqual([...years], [["Q1", 2014], ["Q2", 1999]]);
+});
+
+test("a book may be older than cinema, a film may not", () => {
+  const bindings = [at("Qbook", "1844-08-28T00:00:00Z"), at("Qfilm", "1844-08-28T00:00:00Z")];
+  const years = earliestYears(bindings, { kindOf: (id) => (id === "Qbook" ? "book" : "film") });
+  assert.equal(years.get("Qbook"), 1844);
+  assert.equal(years.has("Qfilm"), false);
+});
+
+test("BC dates, future dates and blanks are not years", () => {
+  const years = earliestYears([
+    at("Q1", "-0800-01-01T00:00:00Z"), at("Q2", "9999-01-01T00:00:00Z"), { item: { value: "Q3" } },
+  ], { kindOf: () => "book" });
+  assert.equal(years.size, 0);
+});
+
+test("IMDb-id lookups key on the IMDb id", () => {
+  const years = earliestYears([at("tt0111161", "1994-09-10T00:00:00Z", "imdb")], { key: "imdb" });
+  assert.equal(years.get("tt0111161"), 1994);
+  assert.match(yearsByImdbQuery(["tt0111161"]), /VALUES \?imdb \{ "tt0111161" \}/);
+  // An IMDb id on two items lends no year.
+  assert.match(yearsByImdbQuery(["tt0111161"]), /HAVING \(COUNT\(DISTINCT \?item\) = 1\)/);
+  assert.match(yearsByQidQuery(["Q1", "Q2"]), /VALUES \?item \{ wd:Q1 wd:Q2 \}/);
 });

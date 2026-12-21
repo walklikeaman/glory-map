@@ -8,8 +8,8 @@
 //   node --env-file=.env.local scripts/research-locations.mjs --replay <run.json> --write
 //   node --env-file=.env.local scripts/research-locations.mjs --queue <cities/Q38.json> --top 130 --write
 //
-// `--seasons` (G-1) asks once per season for a series with 3+ seasons (Wikidata P2437,
-// else TMDB's season count), and once as before for anything else. A work done this way
+// `--seasons` (G-1) asks once per season for a series with 3+ seasons (Wikidata P2437;
+// no count, no split), and once as before for anything else. A work done this way
 // is marked in the ledger, so a series researched whole is still fresh for --seasons.
 //
 //   node --env-file=.env.local scripts/research-locations.mjs --seasons --wikidata Q23572 --write
@@ -105,22 +105,14 @@ const fresh = (ledger, work) => work && (AGAIN || (SEASONS && work.kind === "ser
   ? !(ledger[work.id]?.mode === "write" && ledger[work.id]?.seasons)
   : ledger[work.id]?.mode !== "write"));
 
-// How many seasons a series has: Wikidata's P2437 first, TMDB's count when it has none.
+// How many seasons a series has, from Wikidata's P2437 only (L-3: TMDB's count was the
+// fallback and is gone with the licence audit). No count means the series is asked whole.
 const sparql = createSparqlClient();
 async function seasonCount(work) {
-  if (work.kind !== "series") return null;
-  if (/^Q[1-9]\d*$/.test(work.wikidata_id ?? "")) {
-    const rows = await sparql(`SELECT (MAX(?n) AS ?count) WHERE { wd:${work.wikidata_id} wdt:P2437 ?n }`).catch(() => []);
-    const count = Number(rows[0]?.count?.value);
-    if (count > 0) return count;
-  }
-  const token = process.env.TMDB_API_READ_ACCESS_TOKEN;
-  if (work.tmdb_id && token) {
-    const response = await fetch(`https://api.themoviedb.org/3/tv/${work.tmdb_id}`, { headers: { Authorization: `Bearer ${token}` } }).catch(() => null);
-    const count = response?.ok ? Number((await response.json()).number_of_seasons) : null;
-    if (count > 0) return count;
-  }
-  return null;
+  if (work.kind !== "series" || !/^Q[1-9]\d*$/.test(work.wikidata_id ?? "")) return null;
+  const rows = await sparql(`SELECT (MAX(?n) AS ?count) WHERE { wd:${work.wikidata_id} wdt:P2437 ?n }`).catch(() => []);
+  const count = Number(rows[0]?.count?.value);
+  return count > 0 ? count : null;
 }
 
 async function selectWorks(ledger) {
