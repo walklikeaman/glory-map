@@ -16,6 +16,15 @@ Tip: `grep "^## \[" log.md | head -20` shows recent activity.
 
 ---
 
+## [2026-12-21] update | Years and season counts from Wikidata, not TMDB (L-3)
+**Object**: `scripts/backfill-work-years.mjs`, `scripts/research-locations.mjs` (`seasonCount`), deleted `scripts/match-tmdb-by-title.mjs` + `app/lib/tmdb-title-match.mjs`, `test/backfill-work-years.test.mjs`
+**Scenario**: The licence audit (18.12) listed the metadata we can take from CC0 Wikidata instead of TMDB.
+**Decisions**:
+- Years: P577 by Q-id, then by IMDb id through P345, only where exactly one item carries that IMDb id. The earliest date wins (the premiere; the library match tolerates a year). Books may be older than 1878, films not. TMDB `find` only with `--tmdb-fallback`. Batches of 200 with the 5 s gap between them; a failed batch is logged and skipped. Two works sharing an id both get the year.
+- Season count: P2437 only. Measured: 99 of the 100 most-voted series have it; without a count the series is asked whole and marked done as before.
+- The one-off TMDB title matcher is deleted (its results were written in November; git keeps it).
+**Outcome**: ✅ Run 21.12: 1,686 works without a year, Wikidata knew 28 (written), 1,658 remain, which TMDB had no year for either in November.
+
 ## [2026-12-20] decision | One switch hides IMDb, RT and Metacritic ratings (L-4)
 **Object**: `app/lib/rating-licence.mjs`; `/api/work`, `/api/map/works`, `/api/map/points`; `RANKED_SOURCES` and `pickedWorkNotable` in `notable-here.mjs`; IMDb slider in `SceneMapApp.jsx`; tests `rating-licence*.test.mjs`
 **Scenario**: The licence audit (18.12) found IMDb's ratings come from a non-commercial dataset and RT/Metacritic from OMDb on the same terms. They must be gone before any ad or affiliate link goes live.
