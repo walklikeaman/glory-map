@@ -26,6 +26,8 @@ import { SITE_URL } from "../../lib/site-url.mjs";
 import { placeBlocks } from "../../lib/work-card.mjs";
 import { workPath } from "../../lib/work-url.mjs";
 import PartnerSlot from "../../components/PartnerSlot.jsx";
+import PlaceTips from "../../components/PlaceTips.jsx";
+import { tipPlaceKey } from "../../lib/place-tips.mjs";
 import { GET as mapPointsRoute } from "../../api/map/points/route.js";
 import { loadAbout } from "../load-about.js";
 import { loadPlace } from "../load-place.js";
@@ -246,6 +248,14 @@ export default async function PlacePage({ params }) {
       <Suspense fallback={null}>
         <PlaceAbout place={place} facts={facts} />
       </Suspense>
+
+      {/* Client-side: renders nothing until the tips table is live. */}
+      <PlaceTips
+        className="work-block"
+        placeKey={tipPlaceKey({ wikidataId: place.wikidata_id, placeId: place.id })}
+        placeName={place.name}
+        signInHref="/"
+      />
 
       {nearby.length > 0 && (
         <section className="work-block place-nearby" aria-label="Also on foot from here">
