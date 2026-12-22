@@ -175,6 +175,8 @@ import SearchBox from "./SearchBox";
 import { ImageAttribution } from "./ImageAttribution";
 import { ThenNowWipe } from "./ThenNowWipe";
 import { VisitorShots, shareResultMessage, shareShot } from "./VisitorShots";
+import { PlaceTips } from "./PlaceTips";
+import { tipPlaceKey } from "../lib/place-tips.mjs";
 import { composeDiptych, shareOrDownload } from "./shareDiptych";
 import { wipeMode } from "../lib/then-now-wipe.mjs";
 import { RESULT_TABS, filtersChipLabel, nextResultTab, planSummaryLabel } from "../lib/panel-zones.mjs";
@@ -5459,6 +5461,14 @@ export default function SceneMapApp() {
                 referenceUrl: null,
                 referenceLabel: "a visitor's shot",
               })}
+            />
+            <PlaceTips
+              // Keyed by the Wikidata Q-id, which the card and the place page both know.
+              // A place with no Q-id has tips on its place page only: the card has no
+              // place row id to key them by.
+              placeKey={tipPlaceKey({ wikidataId: activeLocation.locationId })}
+              placeName={activeLocation.name}
+              signedIn={Boolean(accountUser)}
             />
             {activeLocation.sourceUrl && (
               <a className="source-link" href={activeLocation.sourceUrl} target="_blank" rel="noopener noreferrer">

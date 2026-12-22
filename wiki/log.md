@@ -16,6 +16,14 @@ Tip: `grep "^## \[" log.md | head -20` shows recent activity.
 
 ---
 
+## [2026-12-22] update | Readers' tips on a place (G-2)
+
+- New `place_tips` table (migration 20261222100000, no `drop`, policies created in a DO block when missing). **Not applied to prod**: waits on Nikita's yes.
+- `app/lib/place-tips.mjs`: key = Wikidata Q-id, else `place:<places.id>`; text rules (8–280 chars, no links, e-mails or phones; year ranges and opening hours pass); Haiku text check with the tip fenced in `<tip>` tags as data, thinking off. Measured on 5 sample tips: practical advice approved; insult, advert with an injection line, and trespass advice rejected.
+- `/api/tips` GET/POST/DELETE mirrors `/api/shots`. A missing table answers 503, and the block renders nothing. Delete is a soft `removed`, so post-delete-post can't dodge the 10/day cap and burn paid checks.
+- `scripts/recheck-pending-tips.mjs` re-checks tips that missed the check (no key, cap, failed call). Add it to the nightly data run once the table is live.
+- Gotcha: the map card only knows `loc_wikidata_id`, not `places.id`, so places without a Q-id show tips on the place page only.
+
 ## [2026-12-21] update | Years and season counts from Wikidata, not TMDB (L-3)
 **Object**: `scripts/backfill-work-years.mjs`, `scripts/research-locations.mjs` (`seasonCount`), deleted `scripts/match-tmdb-by-title.mjs` + `app/lib/tmdb-title-match.mjs`, `test/backfill-work-years.test.mjs`
 **Scenario**: The licence audit (18.12) listed the metadata we can take from CC0 Wikidata instead of TMDB.

@@ -6826,3 +6826,119 @@ figcaption a {
 .work-story-credit { margin: 0.2rem 0 0; color: rgba(236, 232, 225, 0.55); font-size: 0.8rem; }
 .work-story-credit a { color: inherit; }
 .work-adaptations .work-story-quotes li { display: block; padding: 0; border-top: 0; }
+
+/* Readers' tips on a place (G-2): the map card and the place page. */
+.place-tips {
+  margin: 12px 0 14px;
+}
+
+.place-tips-heading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+  color: var(--text);
+  font-size: 0.78rem;
+}
+
+.place-tips-heading > span {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.place-tips-add {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 34px;
+  padding: 0 10px;
+  font-size: 0.78rem;
+}
+
+.place-tips-list {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.place-tips-list li {
+  padding: 8px 10px;
+  border-left: 2px solid rgba(255, 255, 255, 0.18);
+  background: rgba(255, 255, 255, 0.04);
+  border-radius: 0 6px 6px 0;
+}
+
+.place-tips-list p {
+  margin: 0;
+  font-size: 0.84rem;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.place-tips-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 4px;
+  color: var(--muted);
+  font-size: 0.72rem;
+}
+
+.place-tips-remove {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: auto;
+  padding: 2px 4px;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  cursor: pointer;
+}
+
+.place-tips-remove:hover { color: var(--text); }
+
+.place-tips-empty,
+.place-tips-note {
+  margin: 6px 0 0;
+  color: var(--muted);
+  font-size: 0.78rem;
+}
+
+.place-tips-form textarea {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 72px;
+  padding: 8px 10px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 6px;
+  background: rgba(0, 0, 0, 0.25);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.86rem;
+  resize: vertical;
+}
+
+.place-tips-form-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 6px;
+}
+
+.place-tips-count {
+  margin-right: auto;
+  color: var(--muted);
+  font-size: 0.72rem;
+}
+
+.place-tips-count.is-error { color: #f0a58a; }
+
+.place-tips-send { min-height: 34px; padding: 0 14px; font-size: 0.8rem; }
