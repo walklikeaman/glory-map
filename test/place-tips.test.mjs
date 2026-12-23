@@ -98,7 +98,7 @@ function fakeStore(overrides = {}) {
         { id: "b", user_id: USER, status: "pending", body: "My tip" },
       ];
     },
-    async insertTip(token, row) { calls.inserted.push({ token, row }); return { id: TIP }; },
+    async insertTip(row) { calls.inserted.push({ row }); return { id: TIP }; },
     async updateTip(id, patch) { calls.updates.push({ id, patch }); },
     async removeOwnTip(id, userId) { calls.deleted.push({ id, userId }); return id === TIP; },
     async countSharedSince() { return 0; },
@@ -142,7 +142,7 @@ test("POST needs a signed-in reader and a valid tip", async () => {
   assert.equal((await POST(post({ ...BODY, text: "see www.x.com" }))).status, 400);
 });
 
-test("an approved tip is posted at once; the row is inserted pending under the reader's token", async () => {
+test("an approved tip is posted at once; the row is inserted pending for the reader", async () => {
   const store = fakeStore();
   const { POST } = createTipsHandlers({
     env: { ANTHROPIC_API_KEY: "k" }, store, now: () => NOW,
@@ -153,7 +153,6 @@ test("an approved tip is posted at once; the row is inserted pending under the r
   const { tip } = await response.json();
   assert.equal(tip.status, "approved");
   assert.equal(tip.mine, true);
-  assert.equal(store.calls.inserted[0].token, "good");
   assert.equal(store.calls.inserted[0].row.status, "pending");
   assert.equal(store.calls.inserted[0].row.user_id, USER);
   assert.deepEqual(store.calls.updates[0].patch, { status: "approved", status_reason: "Useful.", ai_checked_at: NOW.toISOString() });
@@ -204,5 +203,5 @@ test("the migration creates the table and its policies without dropping anything
   assert.doesNotMatch(code, /\bdrop\b/i);
   assert.match(code, /create table if not exists public\.place_tips/);
   assert.match(code, /enable row level security/);
-  assert.match(code, /status = 'pending'/);
+  assert.doesNotMatch(code, /for insert/);
 });

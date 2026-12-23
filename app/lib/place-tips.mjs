@@ -46,14 +46,20 @@ export function normaliseTip(text) {
   return String(text ?? "").replace(/\s+/g, " ").trim();
 }
 
-export function tipTextError(text) {
+// Shared with place comments (G-3): the length window and the contact rules, with the
+// noun the message names ("Tips", "Comments").
+export function readerTextError(text, { min, max, noun }) {
   const body = normaliseTip(text);
-  if (body.length < TIP_MIN_CHARS) return `Write at least ${TIP_MIN_CHARS} characters.`;
-  if (body.length > TIP_MAX_CHARS) return `Keep it under ${TIP_MAX_CHARS} characters.`;
-  if (EMAIL.test(body)) return "Tips can't carry e-mail addresses.";
-  if (LINK.test(body)) return "Tips can't carry links.";
-  if (hasPhone(body)) return "Tips can't carry phone numbers.";
+  if (body.length < min) return `Write at least ${min} characters.`;
+  if (body.length > max) return `Keep it under ${max} characters.`;
+  if (EMAIL.test(body)) return `${noun} can't carry e-mail addresses.`;
+  if (LINK.test(body)) return `${noun} can't carry links.`;
+  if (hasPhone(body)) return `${noun} can't carry phone numbers.`;
   return null;
+}
+
+export function tipTextError(text) {
+  return readerTextError(text, { min: TIP_MIN_CHARS, max: TIP_MAX_CHARS, noun: "Tips" });
 }
 
 // The row a POST may write, or the reason it may not. Only fields the reader controls are
@@ -114,9 +120,9 @@ export function tipModerationPrompt(text) {
   ].join("\n");
 }
 
-// One Messages API call. Never throws for a bad answer, only for a failed request, which
-// the route turns into "stays pending".
-export async function moderateTip({ text, apiKey, model, fetchImpl = fetch }) {
+// One Messages API call with a text-only prompt. Never throws for a bad answer, only for
+// a failed request, which the caller turns into "stays pending". Shared with comments.
+export async function askForVerdict({ prompt, apiKey, model, fetchImpl = fetch }) {
   if (!apiKey) throw new Error("ANTHROPIC_API_KEY is not set");
   const response = await fetchImpl("https://api.anthropic.com/v1/messages", {
     method: "POST",
@@ -131,11 +137,15 @@ export async function moderateTip({ text, apiKey, model, fetchImpl = fetch }) {
       // As with shots: a yes/no verdict needs no thinking, and with it on the answer can
       // run out of tokens before it is written.
       thinking: { type: "disabled" },
-      messages: [{ role: "user", content: tipModerationPrompt(text) }],
+      messages: [{ role: "user", content: prompt }],
     }),
   });
-  if (!response.ok) throw new Error(`tip moderation request failed: ${response.status}`);
+  if (!response.ok) throw new Error(`text moderation request failed: ${response.status}`);
   const payload = await response.json();
   const reply = (payload?.content ?? []).filter((part) => part?.type === "text").map((part) => part.text).join("");
   return parseModerationVerdict(reply);
+}
+
+export function moderateTip({ text, apiKey, model, fetchImpl = fetch }) {
+  return askForVerdict({ prompt: tipModerationPrompt(text), apiKey, model, fetchImpl });
 }

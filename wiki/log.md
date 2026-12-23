@@ -16,6 +16,16 @@ Tip: `grep "^## \[" log.md | head -20` shows recent activity.
 
 ---
 
+## [2026-12-23] update | One discussion per place (G-3)
+
+- New `place_comments` table (migration 20261223100000, no `drop`), one level of replies (`parent_id` points at a top-level comment). **Not applied to prod**: waits on Nikita's yes, together with `place_tips`.
+- Both tables now have **no insert policy**: `/api/tips` and `/api/comments` insert with the service role after their own checks. Found by /code-review: with an RLS insert policy a reader could write rows straight through the anon key with any `author_name` and past the daily cap. The `place_tips` migration (still unapplied) was edited the same way.
+- Verdict and report updates are conditional on the status the route read (`.eq("status", …)`), so a comment removed during its check stays removed.
+- Reports on comments: every reason (offensive, spam, personal details) gets the second model look. Unlike a photo, a text's personal details can be judged by reading it; a hide nobody reviews would let one reader silence a place.
+- The list reads the newest 200 threads, then their replies by `parent_id`, so old threads keep their answers.
+- Live Haiku on 3 sample comments: a civil negative opinion and a question approved, a home address with "go bother him" rejected.
+- `scripts/recheck-pending-tips.mjs --comments` re-checks missed comments.
+
 ## [2026-12-22] update | Readers' tips on a place (G-2)
 
 - New `place_tips` table (migration 20261222100000, no `drop`, policies created in a DO block when missing). **Not applied to prod**: waits on Nikita's yes.
