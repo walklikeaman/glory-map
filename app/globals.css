@@ -6942,3 +6942,121 @@ figcaption a {
 .place-tips-count.is-error { color: #f0a58a; }
 
 .place-tips-send { min-height: 34px; padding: 0 14px; font-size: 0.8rem; }
+
+/* One discussion per place (G-3), under the place page. */
+.place-discussion-heading { display: flex; align-items: baseline; gap: 8px; }
+.place-discussion-heading h2 { font-size: 1.05rem; margin: 0 0 0.2rem; }
+.place-discussion-heading > span { color: var(--muted); font-variant-numeric: tabular-nums; font-size: 0.85rem; }
+
+.place-discussion-start {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 0 12px;
+  font-size: 0.82rem;
+}
+
+.place-discussion-threads,
+.place-discussion-replies {
+  display: grid;
+  gap: 12px;
+  margin: 14px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.place-discussion-replies {
+  margin: 10px 0 0 18px;
+  padding-left: 12px;
+  border-left: 2px solid rgba(255, 255, 255, 0.12);
+  gap: 10px;
+}
+
+.place-discussion-comment header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px;
+  font-size: 0.82rem;
+}
+
+.place-discussion-comment time { color: var(--muted); font-size: 0.74rem; }
+
+.place-discussion-comment p {
+  margin: 4px 0 0;
+  font-size: 0.9rem;
+  line-height: 1.45;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.place-discussion-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-top: 4px;
+  color: var(--muted);
+  font-size: 0.74rem;
+}
+
+.place-discussion-meta button {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 2px;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  cursor: pointer;
+}
+
+.place-discussion-meta button:hover { color: var(--text); }
+
+.place-discussion-empty,
+.place-discussion-note {
+  margin: 8px 0 0;
+  color: var(--muted);
+  font-size: 0.82rem;
+}
+
+.place-discussion-form textarea {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 80px;
+  padding: 8px 10px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 6px;
+  background: rgba(0, 0, 0, 0.25);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.88rem;
+  resize: vertical;
+}
+
+.place-discussion-form-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 6px;
+}
+
+.place-discussion-count { margin-right: auto; color: var(--muted); font-size: 0.72rem; }
+.place-discussion-count.is-error { color: #f0a58a; }
+.place-discussion-send { min-height: 34px; padding: 0 14px; font-size: 0.8rem; }
+
+.place-discussion-report {
+  display: grid;
+  gap: 6px;
+  margin-top: 8px;
+  padding: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 6px;
+  font-size: 0.82rem;
+}
+
+.place-discussion-report label { display: flex; align-items: center; gap: 8px; }

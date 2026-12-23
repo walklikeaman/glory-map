@@ -11,6 +11,10 @@
 -- An author's own delete sets `removed` rather than deleting the row, so the per-reader
 -- daily cap still counts it (post, delete, post again must not buy more paid checks).
 --
+-- There is no insert policy: readers write only through the API, which inserts with the
+-- service role after its own checks (author, replies, daily cap). A direct insert with the
+-- anon key is refused by RLS.
+--
 -- Written without DROP: policies are created only when missing.
 -- NOT APPLIED to production until the owner says so.
 
@@ -44,21 +48,5 @@ begin
       for select using (status = 'approved' or auth.uid() = user_id);
   end if;
 
-  -- A signed-in reader may add a pending tip under their own name. Status changes are
-  -- service-role only (the AI check), so there is no update policy.
-  if not exists (
-    select 1 from pg_policies
-    where schemaname = 'public' and tablename = 'place_tips'
-      and policyname = 'readers add their own pending tips'
-  ) then
-    create policy "readers add their own pending tips" on public.place_tips
-      for insert to authenticated
-      with check (
-        auth.uid() = user_id
-        and status = 'pending'
-        and ai_checked_at is null
-        and status_reason is null
-      );
-  end if;
 end
 $$;

@@ -26,6 +26,7 @@ import { SITE_URL } from "../../lib/site-url.mjs";
 import { placeBlocks } from "../../lib/work-card.mjs";
 import { workPath } from "../../lib/work-url.mjs";
 import PartnerSlot from "../../components/PartnerSlot.jsx";
+import PlaceDiscussion from "../../components/PlaceDiscussion.jsx";
 import PlaceTips from "../../components/PlaceTips.jsx";
 import { tipPlaceKey } from "../../lib/place-tips.mjs";
 import { GET as mapPointsRoute } from "../../api/map/points/route.js";
@@ -271,6 +272,14 @@ export default async function PlacePage({ params }) {
           </ul>
         </section>
       )}
+
+      {/* Client-side: renders nothing until the place_comments table is live (G-3). */}
+      <PlaceDiscussion
+        className="work-block"
+        placeKey={tipPlaceKey({ wikidataId: place.wikidata_id, placeId: place.id })}
+        placeName={place.name}
+        signInHref="/"
+      />
 
       {/* Off unless the partner flag is on (monetisation plan item 3). */}
       <PartnerSlot

@@ -4,8 +4,8 @@
 // POST   /api/tips               { placeKey, placeName, text } with Authorization: Bearer <supabase access token>
 // DELETE /api/tips?id=<uuid>     the caller takes their own tip down
 //
-// The tip is recorded under the caller's token, so RLS decides, then checked by a model
-// with the service role. A check that cannot run leaves the tip pending, never lost:
+// The tip is inserted with the service role after this route's checks (the table has no
+// insert policy), then checked by a model. A check that cannot run leaves the tip pending, never lost:
 // scripts/recheck-pending-tips.mjs checks it again in the nightly data run.
 // Until the place_tips table exists every call answers 503 and the browser shows nothing.
 
@@ -46,15 +46,10 @@ function fail(error, what) {
 
 export function defaultTipsStore(env = process.env) {
   const url = env.NEXT_PUBLIC_SUPABASE_URL;
-  const anonKey = env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
   const serviceKey = env.SUPABASE_SERVICE_ROLE_KEY;
-  if (!url || !anonKey || !serviceKey) return null;
+  if (!url || !serviceKey) return null;
 
   const service = createClient(url, serviceKey, { auth: { persistSession: false } });
-  const asUser = (token) => createClient(url, anonKey, {
-    auth: { persistSession: false },
-    global: { headers: { Authorization: `Bearer ${token}` } },
-  });
 
   return {
     async getUser(token) {
@@ -75,13 +70,16 @@ export function defaultTipsStore(env = process.env) {
       if (error) fail(error, "tip list failed");
       return data ?? [];
     },
-    async insertTip(token, row) {
-      const { data, error } = await asUser(token).from("place_tips").insert(row).select("id").single();
+    // With the service role: there is no insert policy, so every row has passed this
+    // route's checks (place key, text rules, daily cap).
+    async insertTip(row) {
+      const { data, error } = await service.from("place_tips").insert(row).select("id").single();
       if (error) fail(error, "tip insert failed");
       return data;
     },
+    // Only while still pending: a tip its author removed during the check stays removed.
     async updateTip(id, patch) {
-      const { error } = await service.from("place_tips").update(patch).eq("id", id);
+      const { error } = await service.from("place_tips").update(patch).eq("id", id).eq("status", "pending");
       if (error) fail(error, "tip update failed");
     },
     // Only a row that belongs to `userId` is taken down. It is marked `removed`, not
@@ -169,7 +167,7 @@ export function createTipsHandlers({
       if (await store.countSharedSince(user.id, startOfUtcDay(now())) >= TIPS_PER_USER_DAY) {
         return json({ error: "That is a lot of tips for one day. Try again tomorrow." }, 429);
       }
-      inserted = await store.insertTip(token, { ...value, user_id: user.id, status: "pending" });
+      inserted = await store.insertTip({ ...value, user_id: user.id, status: "pending" });
     } catch (insertError) {
       if (insertError instanceof TipsUnavailable) return unavailable();
       logError("Tip insert failed", { message: insertError?.message });
