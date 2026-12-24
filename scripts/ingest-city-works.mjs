@@ -34,6 +34,7 @@
 // The row rules (film/series types, a TMDB or IMDb id, the dedup on all three ids) are
 // the country ingest's own, in app/lib/country-works.mjs.
 
+import { WORK_LABEL_LANGUAGES, officialTitlesClause } from "../app/lib/work-title.mjs";
 import fs from "node:fs";
 import path from "node:path";
 import process from "node:process";
@@ -133,7 +134,7 @@ const CATEGORY_MEMBERS = (category) => `SELECT ?item WHERE {
   }
 }`;
 
-const DETAILS = (ids) => `SELECT ?item ?itemLabel ?type ?article ?imdb ?tmdbMovie ?tmdbTv ?date ?links WHERE {
+const DETAILS = (ids) => `SELECT ?item ?itemLabel ?officialTitles ?type ?article ?imdb ?tmdbMovie ?tmdbTv ?date ?links WHERE {
   VALUES ?item { ${ids.map((id) => `wd:${id}`).join(" ")} }
   OPTIONAL { ?item wikibase:sitelinks ?links }
   OPTIONAL { ?item wdt:P31 ?type }
@@ -142,7 +143,8 @@ const DETAILS = (ids) => `SELECT ?item ?itemLabel ?type ?article ?imdb ?tmdbMovi
   OPTIONAL { ?item wdt:P4947 ?tmdbMovie }
   OPTIONAL { ?item wdt:P4983 ?tmdbTv }
   OPTIONAL { { ?item wdt:P577 ?date } UNION { ?item wdt:P580 ?date } }
-  SERVICE wikibase:label { bd:serviceParam wikibase:language "en,mul". }
+  ${officialTitlesClause(ids.map((id) => `wd:${id}`).join(" "))}
+  SERVICE wikibase:label { bd:serviceParam wikibase:language "${WORK_LABEL_LANGUAGES}". }
 }`;
 
 async function tmdbArt(row) {

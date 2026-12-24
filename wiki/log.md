@@ -16,6 +16,14 @@ Tip: `grep "^## \[" log.md | head -20` shows recent activity.
 
 ---
 
+## [2026-12-24] update | Works titled "Q21028900": cause and fix
+
+- 299 `works` rows had a bare Q-id as title, growing by 2–65 a night from the city pass. Cause: Wikidata's label service fills `?itemLabel` with the Q-id when the item has no label in the languages asked ("en,mul"); `workRowFrom` took it as a title. Many such items have only a French/Spanish/Catalan label.
+- `app/lib/work-title.mjs`: `pickWorkTitle` = English article → label (now asked in ~27 Latin-script languages, `WORK_LABEL_LANGUAGES`) → every P1476 official title; a bare Q-id or a title that folds to nothing is never taken. Used by `ingest-city-works.mjs` and `ingest-country-works.mjs` through `country-works.mjs`.
+- P1476 is folded with GROUP_CONCAT in a subquery (`officialTitlesClause`), so several official titles don't multiply the rows of the DETAILS query (P31 × ids × dates).
+- Repair: `scripts/fix-bare-qid-titles.mjs <outdir> [--write]`. Dry run 24.12: 233 of 299 renamable; 66 have only Cyrillic/CJK titles. The write is guarded (`.eq("title", <old Q-id>)`) and snapshots first. Map and catalogue pick the new titles up via the 15-min matview refresh.
+- Gotcha: the same "en"-only label service is still used for place names in `wikidata-resolve.mjs`, `geocode-wikidata.mjs`, `place-search.mjs`, `city-search.mjs`; those compare names rather than store work titles, so left alone.
+
 ## [2026-12-23] update | One discussion per place (G-3)
 
 - New `place_comments` table (migration 20261223100000, no `drop`), one level of replies (`parent_id` points at a top-level comment). **Not applied to prod**: waits on Nikita's yes, together with `place_tips`.

@@ -21,6 +21,7 @@
 // source = 'wikidata'. Re-running is safe: anything the catalogue holds under any of
 // its ids is skipped.
 
+import { WORK_LABEL_LANGUAGES, officialTitlesClause } from "../app/lib/work-title.mjs";
 import process from "node:process";
 
 import { createClient } from "@supabase/supabase-js";
@@ -73,7 +74,7 @@ const CATEGORY_MEMBERS = (category) => `SELECT ?item WHERE {
   }
 }`;
 
-const DETAILS = (ids) => `SELECT ?item ?itemLabel ?type ?article ?imdb ?tmdbMovie ?tmdbTv ?date WHERE {
+const DETAILS = (ids) => `SELECT ?item ?itemLabel ?officialTitles ?type ?article ?imdb ?tmdbMovie ?tmdbTv ?date WHERE {
   VALUES ?item { ${ids.map((id) => `wd:${id}`).join(" ")} }
   OPTIONAL { ?item wdt:P31 ?type }
   OPTIONAL { ?a schema:about ?item; schema:isPartOf <https://en.wikipedia.org/>; schema:name ?article }
@@ -81,7 +82,8 @@ const DETAILS = (ids) => `SELECT ?item ?itemLabel ?type ?article ?imdb ?tmdbMovi
   OPTIONAL { ?item wdt:P4947 ?tmdbMovie }
   OPTIONAL { ?item wdt:P4983 ?tmdbTv }
   OPTIONAL { { ?item wdt:P577 ?date } UNION { ?item wdt:P580 ?date } }
-  SERVICE wikibase:label { bd:serviceParam wikibase:language "en,he,mul". }
+  ${officialTitlesClause(ids.map((id) => `wd:${id}`).join(" "))}
+  SERVICE wikibase:label { bd:serviceParam wikibase:language "${WORK_LABEL_LANGUAGES}". }
 }`;
 
 async function tmdbArt(row) {

@@ -11,6 +11,9 @@
 // scripts/ingest-country-works.mjs.
 
 import { normalizeWorkTitle } from "./content-graph.mjs";
+import { pickWorkTitle, splitOfficialTitles, titleFromArticle } from "./work-title.mjs";
+
+export { titleFromArticle };
 
 // P31 values that make a work a series rather than a film. Checked live: Fauda, Shtisel
 // and Srugim are Q5398426; Masada (1981) is a miniseries, Q1259759; a season of one is
@@ -20,12 +23,6 @@ const FILM_TYPES = new Set(["Q11424", "Q24862", "Q506240", "Q93204", "Q226730", 
 
 const qid = (uri) => String(uri ?? "").split("/").pop();
 
-// "Homeland (TV series)" → "Homeland". The article title is the readable English name,
-// which the item label often is not (labels of Israeli items are frequently Hebrew).
-export function titleFromArticle(article) {
-  return String(article ?? "").replace(/\s*\([^)]*\)\s*$/, "").trim();
-}
-
 // Rows of one SPARQL result, possibly several per item (one per P31, per id), folded
 // into one candidate each.
 export function candidatesFromBindings(bindings) {
@@ -34,12 +31,15 @@ export function candidatesFromBindings(bindings) {
     const id = qid(row.item?.value);
     if (!/^Q\d+$/.test(id)) continue;
     const entry = byItem.get(id) ?? {
-      wikidata_id: id, types: new Set(), article: null, label: null,
+      wikidata_id: id, types: new Set(), article: null, label: null, official_titles: [],
       imdb_id: null, tmdb_movie: null, tmdb_tv: null, year: null,
     };
     if (row.type?.value) entry.types.add(qid(row.type.value));
     entry.article ??= row.article?.value ?? null;
     entry.label ??= row.itemLabel?.value ?? null;
+    for (const title of splitOfficialTitles(row.officialTitles?.value)) {
+      if (!entry.official_titles.includes(title)) entry.official_titles.push(title);
+    }
     entry.imdb_id ??= /^tt\d+$/.test(row.imdb?.value ?? "") ? row.imdb.value : null;
     entry.tmdb_movie ??= /^\d+$/.test(row.tmdbMovie?.value ?? "") ? row.tmdbMovie.value : null;
     entry.tmdb_tv ??= /^\d+$/.test(row.tmdbTv?.value ?? "") ? row.tmdbTv.value : null;
@@ -67,9 +67,13 @@ export function workRowFrom(candidate) {
   if (!kind) return null;
   const tmdb = kind === "series" ? candidate.tmdb_tv : candidate.tmdb_movie;
   if (!tmdb && !candidate.imdb_id) return null;
-  const title = titleFromArticle(candidate.article) || String(candidate.label ?? "").trim();
+  // The article title is the readable English name, which the item label often is not;
+  // a label the service filled with the bare Q-id is never a title (work-title.mjs).
+  const title = pickWorkTitle({
+    article: candidate.article, label: candidate.label, officialTitle: candidate.official_titles,
+  });
+  if (!title) return null;
   const title_norm = normalizeWorkTitle(title);
-  if (!title_norm) return null;
   return {
     wikidata_id: candidate.wikidata_id,
     kind,
