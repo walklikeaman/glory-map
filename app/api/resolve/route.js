@@ -68,6 +68,19 @@ function defaultCreateWriter(env) {
       failOn(error, "links write");
       return data ?? [];
     },
+    // The links these works already have that write_resolved_links cannot see: it looks
+    // only for a bare link (no scene_id, no about), but the unique key is
+    // (work_id, place_id, relation_kind), so a scene's or a fact's link on the same
+    // triple made the RPC insert a duplicate and fail the whole batch.
+    async loadScopedLinks(workIds) {
+      const { data, error } = await client
+        .from("work_place_links")
+        .select("id, work_id, place_id, relation_kind")
+        .in("work_id", workIds)
+        .or("scene_id.not.is.null,about.not.is.null");
+      failOn(error, "links load");
+      return data ?? [];
+    },
     // Chunked: `in()` becomes a GET query string, and a full batch's subject ids
     // would overflow the URL and fail *after* places and links were already written.
     async loadEvidence(subjectIds) {
@@ -187,7 +200,23 @@ export function createResolveHandler({
           };
         })
         .filter(Boolean);
-      const linkRows = linksToWrite.length > 0 ? await writer.writeLinks(linksToWrite) : [];
+
+      // A link that already exists with a scene or a fact keeps its row; only the new
+      // evidence is added to it. It has evidence already, so the commit-time rule holds.
+      const tripleOf = (row) => `${row.work_id}|${row.place_id}|${row.relation_kind}`;
+      const scopedIdByTriple = new Map(
+        (await writer.loadScopedLinks(workIds)).map((row) => [tripleOf(row), row.id]),
+      );
+      const scopedLinkEvidence = linksToWrite
+        .filter((link) => scopedIdByTriple.has(tripleOf(link)))
+        .flatMap((link) => link.evidence.map((fields) => ({
+          ...fields,
+          snippet: fields.snippet ? String(fields.snippet).slice(0, 500) : fields.snippet,
+          subject_type: "link",
+          subject_id: scopedIdByTriple.get(tripleOf(link)),
+        })));
+      const newLinks = linksToWrite.filter((link) => !scopedIdByTriple.has(tripleOf(link)));
+      const linkRows = newLinks.length > 0 ? await writer.writeLinks(newLinks) : [];
       const linkEvidenceCount = linkRows.reduce((sum, row) => sum + (Number(row.evidence_inserted) || 0), 0);
 
       // The place's own evidence has no commit-time rule, so it is written as before.
@@ -200,9 +229,10 @@ export function createResolveHandler({
           return { ...rest, subject_id: subjectId };
         })
         .filter(Boolean);
-      const subjectIds = [...new Set(placeEvidence.map((row) => row.subject_id))];
+      const directEvidence = [...placeEvidence, ...scopedLinkEvidence];
+      const subjectIds = [...new Set(directEvidence.map((row) => row.subject_id))];
       const existing = subjectIds.length > 0 ? await writer.loadEvidence(subjectIds) : [];
-      const toInsert = missingEvidenceRows(placeEvidence, existing);
+      const toInsert = missingEvidenceRows(directEvidence, existing);
       if (toInsert.length > 0) await writer.insertEvidence(toInsert);
 
       // Group the response by work so the caller sees what each one produced.
@@ -222,7 +252,7 @@ export function createResolveHandler({
           skipped: plan.skipped,
           flags: plan.flags,
           places_upserted: placeRows.length,
-          links_upserted: linkRows.length,
+          links_upserted: linkRows.length + new Set(scopedLinkEvidence.map((row) => row.subject_id)).size,
           evidence_inserted: toInsert.length + linkEvidenceCount,
         },
         { headers: noStoreHeaders },

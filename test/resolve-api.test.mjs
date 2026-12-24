@@ -36,7 +36,7 @@ function samplePlan() {
   };
 }
 
-function recordingWriter({ existingEvidence = [] } = {}) {
+function recordingWriter({ existingEvidence = [], scopedLinks = [] } = {}) {
   const calls = { works: null, places: null, links: null, evidence: null };
   return {
     calls,
@@ -62,6 +62,7 @@ function recordingWriter({ existingEvidence = [] } = {}) {
           && x.method === e.method && x.source_ref === e.source_ref)).length,
       }));
     },
+    loadScopedLinks: async () => scopedLinks,
     loadEvidence: async () => existingEvidence,
     insertEvidence: async (rows) => { calls.evidence = rows; },
   };
@@ -194,4 +195,21 @@ test("resolve never writes evidence whose subject was not persisted", async () =
   assert.equal(writer.calls.links.length, 1); // the Q200 link is dropped
   assert.ok(writer.calls.evidence.every((e) => e.subject_id === "place-Q100"));
   assert.equal(body.evidence_inserted, 2);
+});
+
+test("a link that already exists with a scene gets the new evidence, not a second row", async () => {
+  // Batman Begins, 24.12.2026: a scene's link on the same (work, place, kind) made
+  // write_resolved_links insert a duplicate and fail the whole batch with a 502.
+  const writer = recordingWriter({
+    scopedLinks: [{ id: "scene-link-1", work_id: WORK_ID, place_id: "place-Q100", relation_kind: "filming_location" }],
+  });
+  const response = await handlerWith({ writer })(resolveRequest({ work_ids: [WORK_ID] }));
+  const body = await response.json();
+
+  assert.equal(response.status, 200);
+  assert.deepEqual(writer.calls.links.map((l) => l.place_id), ["place-Q200"]);
+  const onScene = writer.calls.evidence.filter((e) => e.subject_type === "link");
+  assert.deepEqual(onScene.map((e) => [e.subject_id, e.source_ref]), [["scene-link-1", "Q1/P915/Q100"]]);
+  assert.equal(body.links_upserted, 2);
+  assert.equal(body.evidence_inserted, 4);
 });
