@@ -16,6 +16,12 @@ Tip: `grep "^## \[" log.md | head -20` shows recent activity.
 
 ---
 
+## [2026-12-24] incident | /api/resolve failed a batch when a scene's link was already there
+**Object**: `app/api/resolve/route.js` (`loadScopedLinks`, the link write); `test/resolve-api.test.mjs`.
+**Scenario**: The nightly P915 tail stopped with 502 "links write failed: duplicate key … work_place_links_work_place_relation_key" (Batman Begins Q166262 and others). `write_resolved_links` (20261107000000) looks for an existing link only where `scene_id` and `about` are null, but the unique key is (work_id, place_id, relation_kind). A film whose scene already links it to the place got a second insert.
+**Decisions**: No migration. The route loads the works' links that carry a scene or a fact, and for those triples adds only the new evidence to the existing row (deduped like place evidence). The RPC gets only links it can handle.
+**Outcome**: ✅ Regression test, `npm test` 2474 pass, build green. Live re-run waits on Wikidata (429 at the time). Same day: 233 works titled as a bare Q-id renamed after Nikita's yes; snapshot in `/mnt/project-files/glorymap-backfill/2026-12-24-bare-qid-titles/`.
+
 ## [2026-12-24] update | Works titled "Q21028900": cause and fix
 
 - 299 `works` rows had a bare Q-id as title, growing by 2–65 a night from the city pass. Cause: Wikidata's label service fills `?itemLabel` with the Q-id when the item has no label in the languages asked ("en,mul"); `workRowFrom` took it as a title. Many such items have only a French/Spanish/Catalan label.
