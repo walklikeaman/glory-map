@@ -4,6 +4,7 @@
 //   node scripts/ingest-plaques.mjs --dry            # match and report, write nothing
 //   node scripts/ingest-plaques.mjs                  # write submissions
 //   node scripts/ingest-plaques.mjs --sql out.sql    # emit SQL instead of writing
+//   … --kind book                                    # one kind of work only (film, series, book)
 //
 // The dump is PDDL — public domain — and they ask people not to crawl, so this reads the
 // published file and nothing else. Every row lands in `location_submissions` as
@@ -18,10 +19,10 @@
 import fs from "node:fs";
 import process from "node:process";
 
-import { matchPlaque, PLAQUE_SOURCE_KIND } from "../app/lib/plaque-source.mjs";
+import { indexWorksByTitle, matchPlaque, PLAQUE_SOURCE_KIND } from "../app/lib/plaque-source.mjs";
 
 const DUMP_URL = "https://openplaques.s3.eu-west-2.amazonaws.com/open-plaques-all-2025-12-14.csv";
-const USER_AGENT = "GloryMap/1.1 (https://glory-map.vercel.app/; nakonechnyi.n@gmail.com)";
+const USER_AGENT = "GloryMap/1.1 (https://glory-map.vercel.app/)";
 
 const args = process.argv.slice(2);
 const dryRun = args.includes("--dry");
@@ -85,7 +86,7 @@ function sqlLiteral(value) {
 }
 
 const COLUMNS = [
-  "work_id", "place_name", "area_hint", "source_kind", "source_record_id",
+  "work_id", "place_name", "area_hint", "source_kind", "source_record_id", "relation_kind",
   "source_sentence", "source_title", "source_url", "source_license",
   "source_license_url", "source_attribution", "lat", "lng", "geocode_source",
   "geocode_source_id", "geocode_license", "geocode_reason", "status",
@@ -97,6 +98,7 @@ function toSql(rows) {
       const value = row[column];
       if (column === "source_kind") return `${sqlLiteral(value)}::submission_source_kind`;
       if (column === "status") return `${sqlLiteral(value)}::submission_status`;
+      if (column === "relation_kind") return `${sqlLiteral(value)}::relation_kind`;
       return sqlLiteral(value);
     }).join(", ")})`).join(",\n  ");
 
@@ -115,7 +117,10 @@ const [dump, works] = await Promise.all([loadDump(), loadWorks({ url, key: anonK
 const plaques = readCsv(dump);
 console.log(`plaques: ${plaques.length}, works: ${works.length}`);
 
-const matchable = works.filter((work) => work.title && work.kind);
+const onlyKind = args.includes("--kind") ? args[args.indexOf("--kind") + 1] : null;
+const matchable = indexWorksByTitle(
+  works.filter((work) => work.title && work.kind && (!onlyKind || work.kind === onlyKind)),
+);
 const submissions = [];
 const skipped = { victim: 0, noClaim: 0 };
 
@@ -150,7 +155,7 @@ const BATCH = 100;
 let written = 0;
 for (let index = 0; index < submissions.length; index += BATCH) {
   const batch = submissions.slice(index, index + BATCH);
-  const response = await fetch(`${url}/rest/v1/location_submissions?on_conflict=place_key`, {
+  const response = await fetch(`${url}/rest/v1/location_submissions?on_conflict=work_id,place_key`, {
     method: "POST",
     headers: {
       apikey: serviceKey,

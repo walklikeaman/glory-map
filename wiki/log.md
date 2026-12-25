@@ -16,6 +16,12 @@ Tip: `grep "^## \[" log.md | head -20` shows recent activity.
 
 ---
 
+## [2026-12-25] update | Literary plaques: fast match, right relation, no "filmed here" for books
+**Object**: `app/lib/plaque-source.mjs` (`indexWorksByTitle`, `relation_kind` on submissions), `scripts/ingest-plaques.mjs` (`--kind`, conflict key), `scripts/promote-verified.mjs`.
+**Scenario**: G-5 asked for literary plaques. Matching the Open Plaques dump (55k rows) against 34k works tried every title on every wall and ran past 15 minutes. The insert used `on_conflict=place_key`, which is not a unique key (it is `(work_id, place_key)`), so a write failed. Plaque rows never carried a relation, and `promote_place` writes every link as `filming_location`.
+**Decisions**: Index works on the longest ASCII run of the title (the matcher's own boundary), so the same answer comes in ~20 s; checked equal on the whole dump for books. A book plaque is `author_place` (wrote, lived) or `narrative_location`, never filmed. Promotion takes only `filming_location` rows until `promote_place` keeps the relation (needs a migration). Memnoch the Devil's "Heaven" club is Wikidata's own P840, left as is.
+**Outcome**: ✅ 8 book plaques found; 4 new ones queued pending (4 were already there from August and their links already carry the right relation). Tests 2476 pass, build green.
+
 ## [2026-12-24] incident | /api/resolve failed a batch when a scene's link was already there
 **Object**: `app/api/resolve/route.js` (`loadScopedLinks`, the link write); `test/resolve-api.test.mjs`.
 **Scenario**: The nightly P915 tail stopped with 502 "links write failed: duplicate key … work_place_links_work_place_relation_key" (Batman Begins Q166262 and others). `write_resolved_links` (20261107000000) looks for an existing link only where `scene_id` and `about` are null, but the unique key is (work_id, place_id, relation_kind). A film whose scene already links it to the place got a second insert.
