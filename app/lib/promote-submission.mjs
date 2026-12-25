@@ -159,22 +159,30 @@ export function evidenceFromRows(placeId, rows) {
   }));
 }
 
-// The work↔place links a group produces: one per distinct work, because two sources naming
-// the same film at the same address are one claim, not two.
+// The work↔place links a group produces: one per distinct work and relation, because two
+// sources naming the same film at the same address are one claim, not two — but "the
+// author wrote it here" and "the story is set here" are two. A row without a relation is
+// a filming location (`relationKind`), as every row was before 25.12.2026.
 export function linksFromGroup(placeId, rows, { relationKind = "filming_location", scoreOf } = {}) {
-  const byWork = new Map();
+  const byLink = new Map();
   for (const row of Array.isArray(rows) ? rows : []) {
     if (!row?.work_id) continue;
+    const relation = row.relation_kind || relationKind;
+    const key = `${row.work_id}|${relation}`;
     const score = typeof scoreOf === "function" ? Number(scoreOf(row)) : 1;
-    const current = byWork.get(row.work_id) ?? 0;
-    byWork.set(row.work_id, Math.max(current, Number.isFinite(score) ? score : 0));
+    const current = byLink.get(key)?.confidence ?? 0;
+    byLink.set(key, {
+      work_id: row.work_id,
+      relation_kind: relation,
+      confidence: Math.max(current, Number.isFinite(score) ? score : 0),
+    });
   }
 
-  return [...byWork].map(([workId, confidence]) => ({
-    work_id: workId,
+  return [...byLink.values()].map((link) => ({
+    work_id: link.work_id,
     place_id: placeId,
-    relation_kind: relationKind,
-    confidence: Math.min(1, confidence),
+    relation_kind: link.relation_kind,
+    confidence: Math.min(1, link.confidence),
   }));
 }
 
