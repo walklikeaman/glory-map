@@ -145,6 +145,8 @@ const RELATION_BY_VERB = [
 export function relationFromInscription(inscription, kind = "film") {
   const text = String(inscription ?? "");
   for (const [pattern, relation] of RELATION_BY_VERB) {
+    // A book is never filmed: "the novel was filmed on this pier" is about its film.
+    if (kind === "book" && relation === "filming_location") continue;
     if (pattern.test(text)) return relation;
   }
   return kind === "book" ? "narrative_location" : "filming_location";
@@ -204,6 +206,12 @@ export function plaqueSubmission(row, work, claim) {
     area_hint: area,
     source_kind: PLAQUE_SOURCE_KIND,
     source_record_id: id,
+    // A book on a wall is where it was written or where its story goes, never where it
+    // was filmed. Films and series stay filming locations, as before. Every row carries
+    // the key: a bulk insert takes its columns from the rows, and a missing one is null.
+    relation_kind: work.kind === "book"
+      ? relationFromInscription(claim?.context ?? row.inscription, "book")
+      : "filming_location",
     // The claim sentence, not the whole wall — see `claimSentence`. The full inscription
     // is one click away at `source_url`, and what we store is what a reviewer checks.
     source_sentence: claim?.sentence
@@ -229,6 +237,39 @@ export function plaqueSubmission(row, work, claim) {
 // person's credit list ("Among his film credits are Oklahoma, Doctor Dolittle, The
 // Graduate") where the PLACE is that person's birthplace, not a location of any of them.
 // Taking the first claim keeps the honest one and drops the list.
+// The works worth testing against one plaque, so the whole dump does not try every title
+// on every wall. 47k plaques against ~100k works ran past fifteen minutes of CPU on
+// 25.12.2026 and was stopped. findTitleClaim bounds a title by any character that is not
+// [A-Za-z0-9], so every run of those characters in the title appears in the inscription
+// as a whole run of its own. Index on the title's longest run ("Laundrette", not "The"),
+// and a title is only tried on plaques where that run is.
+// A title with no such run (all Cyrillic, say) is tried on every plaque, as before.
+const ASCII_RUNS = /[A-Za-z0-9]+/g;
+
+export function indexWorksByTitle(works) {
+  const byRun = new Map();
+  const everywhere = [];
+  (works ?? []).forEach((work, order) => {
+    const title = String(work?.title ?? "");
+    if (!isMatchableTitle(title)) return;
+    const run = (title.match(ASCII_RUNS) ?? []).reduce((a, b) => (b.length > a.length ? b : a), "");
+    const entry = { order, work };
+    if (!run) everywhere.push(entry);
+    else byRun.set(run, [...(byRun.get(run) ?? []), entry]);
+  });
+  return {
+    candidatesFor(inscription) {
+      const found = [...everywhere];
+      for (const run of new Set(String(inscription ?? "").match(ASCII_RUNS) ?? [])) {
+        found.push(...(byRun.get(run) ?? []));
+      }
+      // The order of `works` decides which of two matching works wins, so it is kept.
+      return found.sort((a, b) => a.order - b.order).map((entry) => entry.work);
+    },
+  };
+}
+
+// `works` is a list, or the index above for a whole-dump run; the answer is the same.
 export function matchPlaque(row, works) {
   if (isVictimMemorial(row)) return null;
   const inscription = String(row?.inscription ?? "");
@@ -243,7 +284,8 @@ export function matchPlaque(row, works) {
   const years = plaqueYears(inscription);
   const kinds = preferredKinds(inscription);
 
-  for (const work of works) {
+  const candidates = Array.isArray(works) ? works : works.candidatesFor(inscription);
+  for (const work of candidates) {
     if (kinds && !kinds.includes(work.kind)) continue;
     if (years.length && work.year && !yearFits(work.year, years)) continue;
     const claim = findTitleClaim(inscription, work);

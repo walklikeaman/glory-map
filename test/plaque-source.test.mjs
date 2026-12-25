@@ -4,6 +4,7 @@ import test from "node:test";
 import {
   claimSentence,
   findTitleClaim,
+  indexWorksByTitle,
   isMatchableTitle,
   isVictimMemorial,
   matchPlaque,
@@ -263,4 +264,48 @@ test("a novelist writing a book is not the film made of it", () => {
 test("a work with no recorded year is not refused for lacking one", () => {
   const filmed = plaque({ inscription: "Billy Liar the classic comedy of the Swinging Sixties was filmed here 1962" });
   assert.ok(matchPlaque(filmed, [{ id: "w", title: "Billy Liar", kind: "film", year: null }]));
+});
+
+test("a book on a wall is where it was written or set, never where it was filmed", () => {
+  const hughes = plaque({
+    id: "77", address: "19 Victoria Road", inscription: "Thomas Hughes wrote Tom Brown's School Days here 1857",
+  });
+  const book = { id: "b", title: "Tom Brown's School Days", kind: "book", year: 1857 };
+  assert.equal(matchPlaque(hughes, [book]).submission.relation_kind, "author_place");
+
+  const paddington = plaque({
+    id: "78", address: "Platform 1",
+    inscription: "Paddington Bear As described in Michael Bond's best-selling book, 'A Bear Called Paddington', Paddington Bear first arrived at Paddington Station in 1958.",
+  });
+  const bear = { id: "p", title: "A Bear Called Paddington", kind: "book", year: 1958 };
+  assert.equal(matchPlaque(paddington, [bear]).submission.relation_kind, "narrative_location");
+
+  assert.equal(relationFromInscription("the novel Brighton Rock was filmed on this pier", "book"), "narrative_location");
+
+  // A film keeps the key too: a bulk insert takes its columns from the rows.
+  assert.equal(matchPlaque(plaque(), [WORK]).submission.relation_kind, "filming_location");
+});
+
+test("the title index gives the same answer as trying every work", () => {
+  const works = [
+    { id: "remake", title: "The Wicked Lady", kind: "film", year: 1983 },
+    { id: "laundrette", title: "My Beautiful Laundrette", kind: "film", year: 1985 },
+    { id: "midsomer", title: "Midsomer Murders", kind: "series" },
+    { id: "cyrillic", title: "Преступление и наказание", kind: "book" },
+    { id: "original", title: "The Wicked Lady", kind: "film", year: 1945 },
+  ];
+  const index = indexWorksByTitle(works);
+  const walls = [
+    plaque(),
+    plaque({ id: "2", address: "11 Wilcox Road", inscription: "My Beautiful Laundrette 1985 A Landmark of British Cinema was filmed on this road" }),
+    plaque({ id: "3", address: "Gainsborough Studios", inscription: "The Gainsborough Film Studios 1924-1949 made films here including 'The Wicked Lady' 1945" }),
+    plaque({ id: "4", address: "Kaznacheyskaya 7", inscription: "Здесь был написан роман «Преступление и наказание»" }),
+    plaque({ id: "5", inscription: "A house where nothing was filmed" }),
+  ];
+  for (const wall of walls) {
+    assert.equal(matchPlaque(wall, index)?.work.id ?? null, matchPlaque(wall, works)?.work.id ?? null);
+  }
+  // The title is found by its longest run of letters, not "The".
+  assert.deepEqual(index.candidatesFor("The cat sat").map((w) => w.id), ["cyrillic"]);
+  assert.deepEqual(index.candidatesFor("Laundrette").map((w) => w.id), ["laundrette", "cyrillic"]);
 });

@@ -51,6 +51,10 @@ async function readVerified() {
       .from("location_submissions")
       .select(COLUMNS)
       .eq("status", "verified")
+      // promote_place writes every link as `filming_location`, so a row that says the
+      // author wrote here, or that a story is set here, waits for a promotion that keeps
+      // its relation rather than becoming "filmed here".
+      .eq("relation_kind", "filming_location")
       .is("place_id", null)
       .not("lat", "is", null)
       .order("id")
