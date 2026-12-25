@@ -145,6 +145,37 @@ test("one link per work, at the strongest confidence for it", () => {
   assert.equal(links[0].relation_kind, "filming_location");
 });
 
+// "Wrote it here" and "the story is set here" at one address are two claims, not one.
+test("one link per work and relation; a row without one is a filming location", () => {
+  const rows = [
+    { id: "a", work_id: "book", relation_kind: "author_place" },
+    { id: "b", work_id: "book", relation_kind: "narrative_location" },
+    { id: "c", work_id: "book", relation_kind: "author_place" },
+    { id: "d", work_id: "film" },
+  ];
+  const links = linksFromGroup("p1", rows, { scoreOf: () => 0.8 });
+  assert.deepEqual(
+    links.map((link) => `${link.work_id}:${link.relation_kind}`),
+    ["book:author_place", "book:narrative_location", "film:filming_location"],
+  );
+});
+
+// The migration that lets a promotion keep its relation changes nothing else.
+test("promote_place keeps the relation, its signature and removes nothing", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const sql = await readFile(
+    new URL("../supabase/migrations/20261225100000_promote_place_keeps_the_relation.sql", import.meta.url),
+    "utf8",
+  );
+  const code = sql.replace(/--.*$/gm, "");
+  assert.doesNotMatch(code, /\b(drop|truncate|delete\s+from)\b/i);
+  assert.match(code, /create or replace function public\.promote_place\(p_place jsonb, p_place_id uuid, p_rows jsonb\)/);
+  assert.match(code, /coalesce\(nullif\(row_data->>'relation_kind', ''\), 'filming_location'\)::relation_kind/);
+  assert.match(code, /group by 1, 2/);
+  assert.doesNotMatch(code, /values \(v_work\.work_id, v_place_id, 'filming_location'/);
+  assert.match(code, /revoke all on function public\.promote_place\(jsonb, uuid, jsonb\) from public, anon, authenticated/);
+});
+
 // A promotion must land ON the places the graph already holds, not beside them.
 test("an existing graph place is matched by id, then by point and name", () => {
   const places = [

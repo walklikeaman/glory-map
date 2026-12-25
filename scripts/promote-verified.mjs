@@ -5,6 +5,8 @@
 //   node scripts/promote-verified.mjs --dry-run       # group and count, write nothing
 //   node scripts/promote-verified.mjs --limit 200     # a city's worth first
 //   node scripts/promote-verified.mjs                 # everything verified
+//   … --all-relations                                 # also author and story rows: only once
+//                                                     # migration 20261225100000 is applied
 //
 // The review has produced verdicts since August and none of them ever reached the graph:
 // measured 21.09.2026, 4,703 rows say `verified` and `location_submissions.place_id` is
@@ -28,6 +30,7 @@ import { reviewSubmission } from "../app/lib/submission-review.mjs";
 
 const args = process.argv.slice(2);
 const DRY_RUN = args.includes("--dry-run");
+const ALL_RELATIONS = args.includes("--all-relations");
 const LIMIT = Number(args.includes("--limit") ? args[args.indexOf("--limit") + 1] : 0) || null;
 const PAGE = 1000;
 
@@ -42,19 +45,21 @@ const client = createClient(env("NEXT_PUBLIC_SUPABASE_URL"), env("SUPABASE_SERVI
 });
 
 const COLUMNS = "id, work_id, place_name, lat, lng, source_kind, source_url, source_sentence,"
-  + " status, status_reason, wikidata_id, corroborated_by, place_id, geocode_source, geocode_source_id";
+  + " status, status_reason, wikidata_id, corroborated_by, place_id, geocode_source, geocode_source_id,"
+  + " relation_kind";
 
 async function readVerified() {
   const rows = [];
   for (let from = 0; ; from += PAGE) {
-    const { data, error } = await client
+    let query = client
       .from("location_submissions")
       .select(COLUMNS)
-      .eq("status", "verified")
-      // promote_place writes every link as `filming_location`, so a row that says the
-      // author wrote here, or that a story is set here, waits for a promotion that keeps
-      // its relation rather than becoming "filmed here".
-      .eq("relation_kind", "filming_location")
+      .eq("status", "verified");
+    // Before migration 20261225100000, promote_place wrote every link as
+    // `filming_location`, so a row that says the author wrote here, or that a story is set
+    // here, waits for --all-relations rather than becoming "filmed here".
+    if (!ALL_RELATIONS) query = query.eq("relation_kind", "filming_location");
+    const { data, error } = await query
       .is("place_id", null)
       .not("lat", "is", null)
       .order("id")
@@ -133,6 +138,8 @@ for (const [index, group] of groups.entries()) {
     // puts it on the link if the link has none; it never overwrites one.
     quote: quoteFrom(row),
     confidence: scoreOf(row),
+    // Read by promote_place from migration 20261225100000; the old function ignores it.
+    relation_kind: row.relation_kind ?? "filming_location",
   }));
   const links = linksFromGroup("counted-only", group.rows, { scoreOf });
 
