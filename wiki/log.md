@@ -25,7 +25,7 @@ DataSF's "Film Locations in San Francisco" (San Francisco Film Commission, PDDL 
 when the rest is season/episode words and the work is a series ("Goliath- Season 4" is not the 2022 film, "Love &
 Taxes" is not "Love"); the year must be within one; a row with no year is skipped ("Goodbye, Mr.Chips" 1939 or 1969).
 Rows land as `permit_record`, `pending`, like Paris (a permit is not proof the shot was used); `fun_facts` are not
-used as the claim. Dry run: 1,324 places for 184 works. The write waits for Nikita's yes (a new bulk source).
+used as the claim. Dry run: 1,324 places for 184 works. Written 28.12 with Nikita's yes: 1,245 new pending rows; 79 places were already queued from another source.
 
 ## [2026-12-25] update | Literary plaques: fast match, right relation, no "filmed here" for books
 **Object**: `app/lib/plaque-source.mjs` (`indexWorksByTitle`, `relation_kind` on submissions), `scripts/ingest-plaques.mjs` (`--kind`, conflict key), `scripts/promote-verified.mjs`.
