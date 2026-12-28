@@ -16,6 +16,17 @@ Tip: `grep "^## \[" log.md | head -20` shows recent activity.
 
 ---
 
+## [2026-12-28] ingest | San Francisco film locations as a second source
+
+DataSF's "Film Locations in San Francisco" (San Francisco Film Commission, PDDL 1.0, 2,214 rows, 350 productions,
+2,128 with a point) is read whole by `scripts/ingest-sf-film-locations.mjs` and matched to our works in
+`app/lib/sf-film-locations.mjs`. Gotchas: the portal moved to data.sf.gov (data.sfgov.org only 301s); Socrata wants
+`$select=:*,*` for the row id, `:id,*` is a 400. Matching rules learned from the dry run: a shorter title only counts
+when the rest is season/episode words and the work is a series ("Goliath- Season 4" is not the 2022 film, "Love &
+Taxes" is not "Love"); the year must be within one; a row with no year is skipped ("Goodbye, Mr.Chips" 1939 or 1969).
+Rows land as `permit_record`, `pending`, like Paris (a permit is not proof the shot was used); `fun_facts` are not
+used as the claim. Dry run: 1,324 places for 184 works. The write waits for Nikita's yes (a new bulk source).
+
 ## [2026-12-25] update | Literary plaques: fast match, right relation, no "filmed here" for books
 **Object**: `app/lib/plaque-source.mjs` (`indexWorksByTitle`, `relation_kind` on submissions), `scripts/ingest-plaques.mjs` (`--kind`, conflict key), `scripts/promote-verified.mjs`.
 **Scenario**: G-5 asked for literary plaques. Matching the Open Plaques dump (55k rows) against 34k works tried every title on every wall and ran past 15 minutes. The insert used `on_conflict=place_key`, which is not a unique key (it is `(work_id, place_key)`), so a write failed. Plaque rows never carried a relation, and `promote_place` writes every link as `filming_location`.
