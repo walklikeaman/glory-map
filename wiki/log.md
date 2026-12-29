@@ -16,6 +16,18 @@ Tip: `grep "^## \[" log.md | head -20` shows recent activity.
 
 ---
 
+## [2026-12-29] ingest | Montreal filming permits as a second source
+
+Ville de Montréal's "Permis et autorisations de tournage" (CC BY 4.0) has two eras of permits (1997–2018:
+104,969; 2019 on: 12,501) and a productions table (title, year, kind) joined by `NO_ID_PRO`. Read through the
+CKAN `datastore_search` API in 10k pages; the `/datastore/dump/` CSV answers 403 to scripts. Most permits are not
+the shot: "stationnement", "vignette" and "obstruer une chaussée" are trucks and lane blocks, so only
+"tournage"/"plateau", "barrer" (street closed), "occuper" (pavement) and park bookings are kept (32,582).
+Production titles are working titles with office notes ("-VOIR 10021", "(suite de # 14284)", "A (B)", "A / B");
+each part is tried, the production kind must fit the work's kind (a feature is never a series), a film's release
+is production year −1…+2, a series began at most ten years before ("Party of Five" 2018 is the reboot). Toronto's
+open data no longer has film permits; NYC's permits name no production. Dry run: 805 places for 117 works.
+
 ## [2026-12-28] ingest | San Francisco film locations as a second source
 
 DataSF's "Film Locations in San Francisco" (San Francisco Film Commission, PDDL 1.0, 2,214 rows, 350 productions,
