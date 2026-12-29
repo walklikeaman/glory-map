@@ -26,7 +26,7 @@ the shot: "stationnement", "vignette" and "obstruer une chaussée" are trucks an
 Production titles are working titles with office notes ("-VOIR 10021", "(suite de # 14284)", "A (B)", "A / B");
 each part is tried, the production kind must fit the work's kind (a feature is never a series), a film's release
 is production year −1…+2, a series began at most ten years before ("Party of Five" 2018 is the reboot). Toronto's
-open data no longer has film permits; NYC's permits name no production. Dry run: 805 places for 117 works.
+open data no longer has film permits; NYC's permits name no production. Written 29.12 with Nikita's yes: 805 pending rows for 117 works.
 
 ## [2026-12-28] ingest | San Francisco film locations as a second source
 
