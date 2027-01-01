@@ -16,6 +16,16 @@ Tip: `grep "^## \[" log.md | head -20` shows recent activity.
 
 ---
 
+## [2027-01-01] update | Recreate 2.0: the camera's direction and tilt at the spot
+**Object**: `aimGuide`, `cameraHeadingFromOrientation`, `tiltFromOrientation`, `cleanAngle` in `app/lib/compass.mjs`; `ShotSync.jsx` aim line; `place-shots.mjs` + `/api/shots` (heading, tilt); migration `20270101100000_place_shots_keep_the_aim.sql` (not applied).
+**Scenario**: #52 guided people to the pin but not which way to point once there. A shot now keeps where the camera faced and how far it tipped, and "Recreate" on a visitor's shot steers the next person to the same aim.
+**Decisions**:
+- Heading comes from the whole rotation (alpha, beta, gamma → the back camera's −z axis), not `360 − alpha`: held upright, alpha alone is off by the roll and jumps near beta 90. iOS `webkitCompassHeading` follows the phone's top, so it counts only in portrait; tilt too (beta − 90).
+- "Facing the way this shot was taken" only when every part of the shot's aim was read; a phone with no compass gets "Shot faced north-east" instead of a false match. Match bands: 8° turn, 5° tilt.
+- The code works before the migration: no aim, no aim columns on insert; the list falls back on 42703. Only a shot with a compass reading fails to save until it runs.
+- Headless Chrome answers `DeviceOrientationEvent.requestPermission()` with "denied" unless the context grants accelerometer/gyroscope/magnetometer; Playwright checks need those permissions.
+**Outcome**: ✅ 2500 tests, build, Playwright desktop + 390 px: "Turn 20° left, then tilt 10° up" → "Facing the way this shot was taken", no errors, no overflow. Review also fixed Montréal dedup (street + block, so blocks of one street stay apart).
+
 ## [2026-12-29] ingest | Montreal filming permits as a second source
 
 Ville de Montréal's "Permis et autorisations de tournage" (CC BY 4.0) has two eras of permits (1997–2018:

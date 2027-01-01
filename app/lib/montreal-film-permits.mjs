@@ -196,6 +196,6 @@ export function montrealSubmissions(permits, productions, works) {
     const submission = match ? permitToSubmission(permit, match.work, recordIdOf(permit), match.title) : null;
     if (submission) byWork.set(match.work.id, [...(byWork.get(match.work.id) ?? []), submission]);
   }
-  const submissions = [...byWork.values()].flatMap((list) => dedupeByAddress(list));
+  const submissions = [...byWork.values()].flatMap((list) => dedupeByAddress(list, { withArea: true }));
   return { submissions, productionsMatched: workByProduction.size, shooting };
 }

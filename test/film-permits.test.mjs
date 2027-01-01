@@ -137,6 +137,13 @@ test("four days of shooting one street is one pin", () => {
   assert.deepEqual(deduped.map((row) => row.source_record_id), ["paris:a", "paris:d"]);
 });
 
+test("one street, two blocks stay two spots when the block is kept apart", () => {
+  const street = (id, area_hint) => ({ source_record_id: `montreal:${id}`, place_name: "Rue Sherbrooke", area_hint });
+  const rows = [street("a", "Atwater / Guy"), street("b", "Pie-IX / Viau"), street("c", "Atwater / Guy")];
+  assert.equal(dedupeByAddress(rows).length, 1);
+  assert.deepEqual(dedupeByAddress(rows, { withArea: true }).map((row) => row.source_record_id), ["montreal:a", "montreal:b"]);
+});
+
 // --- a city is configuration -----------------------------------------------------------------
 
 test("the coverage window is stated, because asking outside it returns nothing", () => {

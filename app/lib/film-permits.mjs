@@ -148,11 +148,13 @@ export function permitToSubmission(record, { city, workId, workTitle }) {
 
 // Several permits at one address are one place. A production shooting a street over
 // four days files four records; the map wants one pin.
-export function dedupeByAddress(rows) {
+// Where the name is only a street, the block in area_hint tells two spots apart.
+export function dedupeByAddress(rows, { withArea = false } = {}) {
   const byAddress = new Map();
   for (const row of rows) {
     if (!row) continue;
-    const key = comparableTitle(row.place_name);
+    const name = comparableTitle(row.place_name);
+    const key = name && withArea ? `${name}|${comparableTitle(row.area_hint ?? "")}` : name;
     if (!key || byAddress.has(key)) continue;
     byAddress.set(key, row);
   }

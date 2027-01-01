@@ -6,6 +6,8 @@
 // it until a check says otherwise. A photo confirms what the place looks like today,
 // never that a film was shot there (#129, #157).
 
+import { cleanAngle, normalizeDegrees } from "./compass.mjs";
+
 export const SHOTS_BUCKET = "place-shots";
 export const SHOT_KINDS = Object.freeze(["photo", "recreation"]);
 export const SHOT_STATUSES = Object.freeze(["pending", "approved", "rejected"]);
@@ -62,7 +64,23 @@ function cleanCaption(text) {
   return trimmed ? trimmed.slice(0, SHOT_CAPTION_MAX) : null;
 }
 
+function headingOf(value) {
+  const heading = cleanAngle(value, { min: 0, max: 360 });
+  return heading === null ? null : normalizeDegrees(heading);
+}
+
 // The body of POST /api/shots, checked against the signed-in user.
+// Which way the camera faced and how far it tipped, only when the phone could tell: a
+// shot without them writes no aim columns, so it still saves where they don't exist yet.
+function aimColumns(body) {
+  const heading = headingOf(body.heading);
+  const tilt = cleanAngle(body.tilt, { min: -90, max: 90 });
+  return {
+    ...(heading === null ? {} : { heading_deg: heading }),
+    ...(tilt === null ? {} : { tilt_deg: tilt }),
+  };
+}
+
 export function validateShotRequest(body, userId) {
   if (!body || typeof body !== "object") return { error: "Send a JSON body" };
   const placeKey = typeof body.placeKey === "string" ? body.placeKey.trim() : "";
@@ -79,6 +97,7 @@ export function validateShotRequest(body, userId) {
       reference_url: kind === "recreation" ? cleanReference(body.referenceUrl) : null,
       caption: cleanCaption(body.caption),
       place_name: cleanCaption(body.placeName)?.slice(0, 120) ?? null,
+      ...aimColumns(body),
     },
   };
 }
@@ -98,6 +117,8 @@ export function visibleShots(rows, viewerId = null) {
       checked: Boolean(row.ai_checked_at),
       mine: Boolean(viewerId && row.user_id === viewerId),
       createdAt: row.created_at ?? null,
+      heading: Number.isFinite(row.heading_deg) ? row.heading_deg : null,
+      tilt: Number.isFinite(row.tilt_deg) ? row.tilt_deg : null,
       storagePath: row.storage_path,
     }));
 }
