@@ -16,6 +16,39 @@ Tip: `grep "^## \[" log.md | head -20` shows recent activity.
 
 ---
 
+## [2027-01-01] update | Recreate 2.0: the camera's direction and tilt at the spot
+**Object**: `aimGuide`, `cameraHeadingFromOrientation`, `tiltFromOrientation`, `cleanAngle` in `app/lib/compass.mjs`; `ShotSync.jsx` aim line; `place-shots.mjs` + `/api/shots` (heading, tilt); migration `20270101100000_place_shots_keep_the_aim.sql` (not applied).
+**Scenario**: #52 guided people to the pin but not which way to point once there. A shot now keeps where the camera faced and how far it tipped, and "Recreate" on a visitor's shot steers the next person to the same aim.
+**Decisions**:
+- Heading comes from the whole rotation (alpha, beta, gamma → the back camera's −z axis), not `360 − alpha`: held upright, alpha alone is off by the roll and jumps near beta 90. iOS `webkitCompassHeading` follows the phone's top, so it counts only in portrait; tilt too (beta − 90).
+- "Facing the way this shot was taken" only when every part of the shot's aim was read; a phone with no compass gets "Shot faced north-east" instead of a false match. Match bands: 8° turn, 5° tilt.
+- The code works before the migration: no aim, no aim columns on insert; the list falls back on 42703. Only a shot with a compass reading fails to save until it runs.
+- Headless Chrome answers `DeviceOrientationEvent.requestPermission()` with "denied" unless the context grants accelerometer/gyroscope/magnetometer; Playwright checks need those permissions.
+**Outcome**: ✅ 2500 tests, build, Playwright desktop + 390 px: "Turn 20° left, then tilt 10° up" → "Facing the way this shot was taken", no errors, no overflow. Review also fixed Montréal dedup (street + block, so blocks of one street stay apart).
+
+## [2026-12-29] ingest | Montreal filming permits as a second source
+
+Ville de Montréal's "Permis et autorisations de tournage" (CC BY 4.0) has two eras of permits (1997–2018:
+104,969; 2019 on: 12,501) and a productions table (title, year, kind) joined by `NO_ID_PRO`. Read through the
+CKAN `datastore_search` API in 10k pages; the `/datastore/dump/` CSV answers 403 to scripts. Most permits are not
+the shot: "stationnement", "vignette" and "obstruer une chaussée" are trucks and lane blocks, so only
+"tournage"/"plateau", "barrer" (street closed), "occuper" (pavement) and park bookings are kept (32,582).
+Production titles are working titles with office notes ("-VOIR 10021", "(suite de # 14284)", "A (B)", "A / B");
+each part is tried, the production kind must fit the work's kind (a feature is never a series), a film's release
+is production year −1…+2, a series began at most ten years before ("Party of Five" 2018 is the reboot). Toronto's
+open data no longer has film permits; NYC's permits name no production. Written 29.12 with Nikita's yes: 805 pending rows for 117 works.
+
+## [2026-12-28] ingest | San Francisco film locations as a second source
+
+DataSF's "Film Locations in San Francisco" (San Francisco Film Commission, PDDL 1.0, 2,214 rows, 350 productions,
+2,128 with a point) is read whole by `scripts/ingest-sf-film-locations.mjs` and matched to our works in
+`app/lib/sf-film-locations.mjs`. Gotchas: the portal moved to data.sf.gov (data.sfgov.org only 301s); Socrata wants
+`$select=:*,*` for the row id, `:id,*` is a 400. Matching rules learned from the dry run: a shorter title only counts
+when the rest is season/episode words and the work is a series ("Goliath- Season 4" is not the 2022 film, "Love &
+Taxes" is not "Love"); the year must be within one; a row with no year is skipped ("Goodbye, Mr.Chips" 1939 or 1969).
+Rows land as `permit_record`, `pending`, like Paris (a permit is not proof the shot was used); `fun_facts` are not
+used as the claim. Dry run: 1,324 places for 184 works. Written 28.12 with Nikita's yes: 1,245 new pending rows; 79 places were already queued from another source.
+
 ## [2026-12-25] update | Literary plaques: fast match, right relation, no "filmed here" for books
 **Object**: `app/lib/plaque-source.mjs` (`indexWorksByTitle`, `relation_kind` on submissions), `scripts/ingest-plaques.mjs` (`--kind`, conflict key), `scripts/promote-verified.mjs`.
 **Scenario**: G-5 asked for literary plaques. Matching the Open Plaques dump (55k rows) against 34k works tried every title on every wall and ran past 15 minutes. The insert used `on_conflict=place_key`, which is not a unique key (it is `(work_id, place_key)`), so a write failed. Plaque rows never carried a relation, and `promote_place` writes every link as `filming_location`.

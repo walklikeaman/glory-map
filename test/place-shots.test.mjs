@@ -121,3 +121,17 @@ test("the limit setting is read forgivingly", () => {
   assert.equal(dailyLimitFrom("50"), 50);
   assert.equal(dailyLimitFrom("0"), 0);
 });
+
+test("a shot keeps the camera's aim when the phone could tell", () => {
+  const base = { placeKey: "Q1", storagePath: `${USER}/${SHOT}.jpg` };
+  const aimed = validateShotRequest({ ...base, heading: 360, tilt: -12.34 }, USER).value;
+  assert.equal(aimed.heading_deg, 0);
+  assert.equal(aimed.tilt_deg, -12.3);
+  const none = validateShotRequest({ ...base, heading: "north", tilt: 120 }, USER).value;
+  // No aim writes no aim columns, so a shot still saves before the migration runs.
+  assert.equal("heading_deg" in none, false);
+  assert.equal("tilt_deg" in none, false);
+  const [shown] = visibleShots([{ id: "a", status: "approved", heading_deg: 30, tilt_deg: 5, storage_path: "p" }]);
+  assert.equal(shown.heading, 30);
+  assert.equal(shown.tilt, 5);
+});

@@ -3,9 +3,11 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Camera, Download, Grid3x3, RotateCcw, Share2, Sparkles, Volume2, VolumeX } from "lucide-react";
 
+import { aimGuide, cameraHeadingFromOrientation, tiltFromOrientation } from "../lib/compass.mjs";
 import { edgeSize, sobelEdges } from "../lib/edge-ghost.mjs";
 import { getSupabaseBrowserClient } from "../lib/supabase-browser.mjs";
 
+import { askOrientation, screenAngle } from "./CompassGuide.jsx";
 import {
   CAMERA_CONSTRAINTS,
   IDENTITY,
@@ -128,6 +130,11 @@ export default function ShotSync({ location, onUsePhoto, onUpload, signedIn = fa
   const [showGrid, setShowGrid] = useState(false);
   const [coach, setCoach] = useState({ status: "idle", text: "" }); // idle | asking | done | error
   const [voice, setVoice] = useState(true);
+  // Where the phone points while the camera is live (Recreate 2.0). Kept in a ref for the
+  // photo and in state for the aim line; nothing leaves the device until a share.
+  const aimRef = useRef({ heading: null, tilt: null });
+  const [aim, setAim] = useState({ heading: null, tilt: null });
+  const stopAimRef = useRef(() => {});
 
   async function askCoach() {
     if (!signedIn) {
@@ -196,12 +203,36 @@ export default function ShotSync({ location, onUsePhoto, onUpload, signedIn = fa
   useEffect(() => () => {
     stopStream(streamRef.current);
     streamRef.current = null;
+    stopAimRef.current();
     releaseResult();
   }, [releaseResult]);
+
+  // iOS asks for the compass only from a tap, so this runs from "Start camera".
+  async function watchAim() {
+    stopAimRef.current();
+    if (!(await askOrientation())) return;
+    let last = 0;
+    const onOrientation = (event) => {
+      const heading = cameraHeadingFromOrientation(event, screenAngle());
+      const tilt = tiltFromOrientation(event, screenAngle());
+      const next = {
+        heading: heading ?? aimRef.current.heading,
+        tilt: tilt ?? aimRef.current.tilt,
+      };
+      aimRef.current = next;
+      // Sensors fire at 60 Hz; the line only needs a few updates a second.
+      const now = performance.now();
+      if (now - last > 200) { last = now; setAim(next); }
+    };
+    const events = ["deviceorientationabsolute", "deviceorientation"];
+    events.forEach((name) => window.addEventListener(name, onOrientation));
+    stopAimRef.current = () => events.forEach((name) => window.removeEventListener(name, onOrientation));
+  }
 
   async function startCamera() {
     setPhase("starting");
     setErrorReason(null);
+    watchAim();
     try {
       const stream = await navigator.mediaDevices.getUserMedia(CAMERA_CONSTRAINTS);
       stopStream(streamRef.current);
@@ -305,7 +336,7 @@ export default function ShotSync({ location, onUsePhoto, onUpload, signedIn = fa
     const cleanUrl = URL.createObjectURL(clean);
     const compositeUrl = composite ? URL.createObjectURL(composite) : null;
     resultUrlsRef.current = [cleanUrl, compositeUrl].filter(Boolean);
-    setResult({ clean, cleanUrl, composite, compositeUrl });
+    setResult({ clean, cleanUrl, composite, compositeUrl, aim: { ...aimRef.current } });
     setPhase("result");
   }
 
@@ -314,6 +345,9 @@ export default function ShotSync({ location, onUsePhoto, onUpload, signedIn = fa
     setResult(null);
     setPhase(streamRef.current ? "live" : "intro");
   }
+
+  // The shot being recreated may say which way its camera faced (a visitor's shot does).
+  const aimLine = aimGuide({ target: location.aim, heading: aim.heading, tilt: aim.tilt });
 
   const shareFile = result?.composite ?? result?.clean;
   const shareName = snapshotFileName(location, result?.composite ? "recreation" : "photo");
@@ -398,7 +432,7 @@ export default function ShotSync({ location, onUsePhoto, onUpload, signedIn = fa
               Share
             </button>
           )}
-          <button className="ghost-button" onClick={() => onUsePhoto(result.clean)} type="button">
+          <button className="ghost-button" onClick={() => onUsePhoto(result.clean, result.aim)} type="button">
             Compare then / now
           </button>
           <button className="ghost-button" onClick={retake} type="button">
@@ -434,6 +468,11 @@ export default function ShotSync({ location, onUsePhoto, onUpload, signedIn = fa
           <div aria-hidden="true" className="shotsync-grid">
             <span className="shotsync-horizon" />
           </div>
+        )}
+        {aimLine && (
+          <p className={`shotsync-aim${aimLine.aligned ? " is-aligned" : ""}`} role="status" aria-live="polite">
+            {aimLine.title}
+          </p>
         )}
       </div>
       <div className="shotsync-controls">

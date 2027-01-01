@@ -60,14 +60,17 @@ export function defaultShotsStore(env = process.env) {
     // Approved shots, plus the viewer's own pending ones — never other people's pending
     // rows, which would otherwise crowd the approved ones out of the limit.
     async listShots(placeKey, viewerId = null) {
-      let query = service
-        .from("place_shots")
-        .select("id, user_id, kind, caption, reference_url, status, storage_path, created_at, ai_checked_at")
-        .eq("place_key", placeKey);
-      query = viewerId
-        ? query.or(`status.eq.approved,and(status.eq.pending,user_id.eq.${viewerId})`)
-        : query.eq("status", "approved");
-      const { data, error } = await query.order("created_at", { ascending: false }).limit(LIST_LIMIT);
+      const read = (columns) => {
+        const query = service.from("place_shots").select(columns).eq("place_key", placeKey);
+        return (viewerId
+          ? query.or(`status.eq.approved,and(status.eq.pending,user_id.eq.${viewerId})`)
+          : query.eq("status", "approved")
+        ).order("created_at", { ascending: false }).limit(LIST_LIMIT);
+      };
+      const columns = "id, user_id, kind, caption, reference_url, status, storage_path, created_at, ai_checked_at";
+      let { data, error } = await read(`${columns}, heading_deg, tilt_deg`);
+      // Until the aim migration runs the columns don't exist (42703); shots still list.
+      if (error?.code === "42703" || /heading_deg|tilt_deg/.test(error?.message ?? "")) ({ data, error } = await read(columns));
       if (error) throw new Error(`shot list failed: ${error.message}`);
       return data ?? [];
     },

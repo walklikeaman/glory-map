@@ -11,11 +11,11 @@ import { canGuide, compassGuide, headingFromOrientation } from "../lib/compass.m
 
 const NO_COMPASS_AFTER_MS = 2500;
 
-function screenAngle() {
+export function screenAngle() {
   return window.screen?.orientation?.angle ?? (typeof window.orientation === "number" ? window.orientation : 0);
 }
 
-async function askOrientation() {
+export async function askOrientation() {
   // iOS 13+ asks once, and only from a tap. Newer Chrome has the same call and may answer
   // "prompt" while still sending events, so only an explicit "denied" turns the compass off.
   const request = window.DeviceOrientationEvent?.requestPermission;

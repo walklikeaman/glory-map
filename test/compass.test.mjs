@@ -2,6 +2,10 @@ import test from "node:test";
 import assert from "node:assert/strict";
 
 import {
+  aimGuide,
+  cameraHeadingFromOrientation,
+  cleanAngle,
+  tiltFromOrientation,
   bearingDegrees,
   canGuide,
   cardinal,
@@ -81,4 +85,61 @@ test("arrival grows with a poor GPS fix, but not without limit", () => {
   assert.equal(compassGuide({ position: near, target, accuracy: 35 }).phase, "arrived");
   assert.equal(compassGuide({ position: south, target, accuracy: 500 }).phase, "walk");
   assert.equal(compassGuide({ position: null, target }), null);
+});
+
+test("tilt comes from an upright phone's beta only", () => {
+  assert.equal(tiltFromOrientation({ beta: 90 }), 0);
+  assert.equal(tiltFromOrientation({ beta: 60 }), -30);
+  assert.equal(tiltFromOrientation({ beta: 100 }), 10);
+  assert.equal(tiltFromOrientation({ beta: 60 }, 90), null);
+  assert.equal(tiltFromOrientation({ beta: null }), null);
+  assert.equal(tiltFromOrientation(null), null);
+});
+
+test("the aim guide steers to the shot's heading and tilt", () => {
+  const target = { heading: 30, tilt: 10 };
+  assert.equal(aimGuide({ target, heading: 50, tilt: 0 }).title, "Turn 20° left, then tilt 10° up");
+  assert.equal(aimGuide({ target, heading: 350, tilt: 12 }).title, "Turn 40° right");
+  const aligned = aimGuide({ target, heading: 34, tilt: 8 });
+  assert.equal(aligned.aligned, true);
+  assert.equal(aligned.title, "Facing the way this shot was taken");
+});
+
+test("without a compass the aim is described, and no aim means no guide", () => {
+  assert.equal(aimGuide({ target: { heading: 45, tilt: -12 } }).title, "Shot facing north-east, camera 12° down");
+  assert.equal(aimGuide({ target: { heading: 180, tilt: 1 } }).title, "Shot facing south, camera level");
+  assert.equal(aimGuide({ target: { heading: null, tilt: null }, heading: 10 }), null);
+  assert.equal(aimGuide({ target: { tilt: 20 }, tilt: 0 }).title, "Tilt 20° up");
+});
+
+test("a stored angle is finite, in range, one decimal", () => {
+  assert.equal(cleanAngle(123.456, { min: 0, max: 360 }), 123.5);
+  assert.equal(cleanAngle("12", { min: -90, max: 90 }), 12);
+  assert.equal(cleanAngle(400, { min: 0, max: 360 }), null);
+  assert.equal(cleanAngle("", { min: 0, max: 360 }), null);
+  assert.equal(cleanAngle(Number.NaN, { min: 0, max: 360 }), null);
+});
+
+test("the aim is not matched when part of it was never read", () => {
+  const target = { heading: 30, tilt: 10 };
+  const noCompass = aimGuide({ target, heading: null, tilt: 8 });
+  assert.equal(noCompass.aligned, false);
+  assert.equal(noCompass.title, "Shot faced north-east");
+  assert.equal(aimGuide({ target, heading: null, tilt: 0 }).title, "Tilt 10° up · shot faced north-east");
+  assert.equal(aimGuide({ target, heading: 30, tilt: null }).title, "Shot was 10° up");
+});
+
+test("the camera's heading counts roll, not alpha alone", () => {
+  const upright = (alpha, gamma = 0, beta = 90) => cameraHeadingFromOrientation({ absolute: true, alpha, beta, gamma });
+  assert.equal(upright(310), 50);
+  assert.equal(upright(0), 0);
+  assert.equal(upright(90), 270);
+  // Rolled 15° while upright: alpha alone would be 15° off.
+  assert.equal(upright(0, 15, 90), 345);
+  // Flat on a table the camera faces the floor.
+  assert.equal(upright(0, 0, 0), null);
+  assert.equal(cameraHeadingFromOrientation({ absolute: false, alpha: 10, beta: 90, gamma: 0 }), null);
+  // iOS: its compass follows the phone's top, so only an upright portrait phone counts.
+  assert.equal(cameraHeadingFromOrientation({ webkitCompassHeading: 123 }, 0), 123);
+  assert.equal(cameraHeadingFromOrientation({ webkitCompassHeading: 123 }, 90), null);
 });

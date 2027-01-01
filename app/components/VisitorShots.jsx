@@ -37,7 +37,7 @@ async function reencode(file) {
 
 // Upload to the private bucket under the reader's own folder, then record it. Returns
 // the shot's state as the server decided it: approved, pending or rejected.
-export async function shareShot({ file, userId, placeKey, placeName, workKey, kind, referenceUrl }) {
+export async function shareShot({ file, userId, placeKey, placeName, workKey, kind, referenceUrl, heading = null, tilt = null }) {
   const supabase = getSupabaseBrowserClient();
   const token = await accessToken();
   if (!supabase || !token) throw new Error("Sign in to share a shot.");
@@ -56,7 +56,7 @@ export async function shareShot({ file, userId, placeKey, placeName, workKey, ki
     response = await fetch("/api/shots", {
       method: "POST",
       headers: { "content-type": "application/json", authorization: `Bearer ${token}` },
-      body: JSON.stringify({ placeKey, placeName, workKey, kind, referenceUrl, storagePath: path }),
+      body: JSON.stringify({ placeKey, placeName, workKey, kind, referenceUrl, heading, tilt, storagePath: path }),
     });
   } catch {
     response = null;

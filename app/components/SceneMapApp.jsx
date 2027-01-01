@@ -738,6 +738,8 @@ function RecreateShot({ location, onClose, userId = null, onRequestSignIn, onSha
   const inputRef = useRef(null);
   const photoUrlRef = useRef("");
   const photoFileRef = useRef(null);
+  // Which way the live camera faced for this photo; an uploaded photo has no aim.
+  const photoAimRef = useRef(null);
   const [share, setShare] = useState({ status: "idle", message: "" });
   const [diptych, setDiptych] = useState({ status: "idle", message: "", card: null });
   // No reference means "Add your shot": a plain photo of the place, nothing to line up.
@@ -775,6 +777,7 @@ function RecreateShot({ location, onClose, userId = null, onRequestSignIn, onSha
     const nextUrl = URL.createObjectURL(file);
     photoUrlRef.current = nextUrl;
     photoFileRef.current = file;
+    photoAimRef.current = null;
     setPhotoUrl(nextUrl);
     setView("overlay");
     setShare({ status: "idle", message: "" });
@@ -835,6 +838,8 @@ function RecreateShot({ location, onClose, userId = null, onRequestSignIn, onSha
         referenceUrl: hasReference
           ? ("referenceUrl" in location ? location.referenceUrl : location.backdrop)
           : null,
+        heading: photoAimRef.current?.heading ?? null,
+        tilt: photoAimRef.current?.tilt ?? null,
       });
       setShare({ status: shot?.status === "rejected" ? "error" : "done", message: shareResultMessage(shot, { askedRecreation: hasReference }) });
       onShared?.(shot);
@@ -843,7 +848,8 @@ function RecreateShot({ location, onClose, userId = null, onRequestSignIn, onSha
     }
   }
 
-  function usePhoto(blob) {
+  function usePhoto(blob, aim = null) {
+    photoAimRef.current = aim;
     if (photoUrlRef.current) URL.revokeObjectURL(photoUrlRef.current);
     const nextUrl = URL.createObjectURL(blob);
     photoUrlRef.current = nextUrl;
@@ -858,6 +864,7 @@ function RecreateShot({ location, onClose, userId = null, onRequestSignIn, onSha
     if (photoUrlRef.current) URL.revokeObjectURL(photoUrlRef.current);
     photoUrlRef.current = "";
     photoFileRef.current = null;
+    photoAimRef.current = null;
     setShare({ status: "idle", message: "" });
     setPhotoUrl("");
     setView("overlay");
@@ -5460,6 +5467,7 @@ export default function SceneMapApp() {
                 backdrop: shot.url,
                 referenceUrl: null,
                 referenceLabel: "a visitor's shot",
+                aim: { heading: shot.heading ?? null, tilt: shot.tilt ?? null },
               })}
             />
             <PlaceTips
