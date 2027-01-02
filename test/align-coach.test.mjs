@@ -6,6 +6,7 @@ import {
   coachSentence,
   coachShot,
   createCoachLimiter,
+  createStoredCoachLimiter,
   dailyLimitFrom,
   DEFAULT_COACH_DAILY_LIMIT,
   movesFromMeasure,
@@ -75,6 +76,52 @@ test("the limiter caps an account and the whole day, and resets the next day", (
   assert.equal(limiter.take("a", new Date("2026-11-20T00:01:00Z")).ok, true);
   assert.equal(dailyLimitFrom("10"), 10);
   assert.equal(dailyLimitFrom("nope"), DEFAULT_COACH_DAILY_LIMIT);
+});
+
+test("the stored limiter asks the database and trusts its answer", async () => {
+  const asked = [];
+  const limiter = createStoredCoachLimiter({
+    perUser: 15,
+    perDay: 60,
+    takeSlot: async (args) => { asked.push(args); return asked.length === 1 ? { ok: true, left: 14 } : { ok: false, reason: "day" }; },
+  });
+  assert.deepEqual(await limiter.take("a"), { ok: true, left: 14 });
+  assert.deepEqual(await limiter.take("a"), { ok: false, reason: "day" });
+  assert.deepEqual(asked[0], { userId: "a", perUser: 15, perDay: 60 });
+});
+
+test("memory keeps up with the database, so a later outage grants nothing new", async () => {
+  const day = new Date("2026-11-19T12:00:00Z");
+  let up = true;
+  const limiter = createStoredCoachLimiter({
+    perUser: 1,
+    perDay: 10,
+    takeSlot: async () => { if (!up) throw new Error("timeout"); return { ok: true, left: 0 }; },
+  });
+  assert.equal((await limiter.take("a", day)).ok, true);
+  up = false;
+  assert.deepEqual(await limiter.take("a", day), { ok: false, reason: "user" });
+});
+
+test("the stored limiter counts in memory when the database can't answer", async () => {
+  const logged = [];
+  const day = new Date("2026-11-19T12:00:00Z");
+  const failing = createStoredCoachLimiter({
+    perUser: 1,
+    perDay: 10,
+    takeSlot: async () => { throw new Error("function take_coach_slot does not exist"); },
+    logError: (message) => logged.push(message),
+  });
+  assert.equal((await failing.take("a", day)).ok, true);
+  assert.deepEqual(await failing.take("a", day), { ok: false, reason: "user" });
+  assert.equal(logged.length, 2);
+  // A strange answer is not a slot either: memory decides.
+  const odd = createStoredCoachLimiter({ perUser: 1, perDay: 10, takeSlot: async () => ({ ok: "yes" }) });
+  assert.deepEqual(await odd.take("b", day), { ok: true, left: 0 });
+  assert.deepEqual(await odd.take("b", day), { ok: false, reason: "user" });
+  // No database configured: memory only.
+  const none = createStoredCoachLimiter({ perUser: 1, perDay: 10, takeSlot: null });
+  assert.equal((await none.take("c", day)).ok, true);
 });
 
 test("coachShot sends both images, then the prompt, at low effort", async () => {

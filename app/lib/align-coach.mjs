@@ -142,6 +142,40 @@ export function createCoachLimiter({ perUser = COACH_PER_USER_DAY, perDay = DEFA
   };
 }
 
+// The same caps kept in the database (`take_coach_slot`, migration 20270102100000), so
+// they hold across instances and restarts. When the database can't answer (the function
+// isn't there yet, a timeout), the in-memory counter decides, so the coach stays capped.
+export function createStoredCoachLimiter({
+  takeSlot,
+  perUser = COACH_PER_USER_DAY,
+  perDay = DEFAULT_COACH_DAILY_LIMIT,
+  fallback = createCoachLimiter({ perUser, perDay }),
+  logError = () => {},
+} = {}) {
+  return {
+    async take(userId, now = new Date()) {
+      if (takeSlot) {
+        try {
+          const slot = await takeSlot({ userId, perUser, perDay });
+          if (slot?.ok === true && Number.isFinite(slot.left)) {
+            // Memory keeps up too, so a database that fails later in the day doesn't
+            // hand this instance's callers a fresh allowance.
+            fallback.take(userId, now);
+            return { ok: true, left: slot.left };
+          }
+          if (slot?.ok === false && (slot.reason === "user" || slot.reason === "day")) {
+            return { ok: false, reason: slot.reason };
+          }
+          logError("Coach slot: unexpected answer", { slot });
+        } catch (error) {
+          logError("Coach slot: database failed, counting in memory", { message: error?.message });
+        }
+      }
+      return fallback.take(userId, now);
+    },
+  };
+}
+
 export function dailyLimitFrom(value) {
   const parsed = Number.parseInt(value, 10);
   return Number.isFinite(parsed) && parsed >= 0 ? parsed : DEFAULT_COACH_DAILY_LIMIT;
