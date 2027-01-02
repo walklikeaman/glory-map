@@ -16,6 +16,14 @@ Tip: `grep "^## \[" log.md | head -20` shows recent activity.
 
 ---
 
+## [2027-01-02] update | The coach's daily caps are counted in the database
+**Object**: `createStoredCoachLimiter` in `app/lib/align-coach.mjs`; `app/api/coach/route.js`; migration `20270102100000_coach_usage.sql` (not applied).
+**Scenario**: "Coach me" makes a paid vision call (~$0.012) capped at 15 a day per account and 60 a day in all. The counters lived in memory on each server instance, so two instances or a cold start reset them (#53 rest).
+**Decisions**:
+- Table `coach_usage` (day, user_id, calls), with RLS on and no policies. Function `take_coach_slot(user, per_user, per_day)` is security definer and callable only by service_role. It checks both caps and counts the call in one transaction under a per-day advisory lock, so two taps at once can't take the last slot. Tested on a local Postgres 16: caps, rerun of the migration, and anon refused.
+- The route calls it with a 2 s abort. On an error, a timeout or an odd answer, the in-memory counter decides. Memory also counts every slot the database grants, so an outage later in the day gives nobody a fresh allowance.
+**Outcome**: ✅ 2503 tests, build OK. Against the live DB the missing function falls back cleanly (200, `left: 14`, one log line). Playwright on desktop and 390 px: the camera dialog and "Sign in for the coach" are unchanged, no errors.
+
 ## [2027-01-01] update | Recreate 2.0: the camera's direction and tilt at the spot
 **Object**: `aimGuide`, `cameraHeadingFromOrientation`, `tiltFromOrientation`, `cleanAngle` in `app/lib/compass.mjs`; `ShotSync.jsx` aim line; `place-shots.mjs` + `/api/shots` (heading, tilt); migration `20270101100000_place_shots_keep_the_aim.sql` (not applied).
 **Scenario**: #52 guided people to the pin but not which way to point once there. A shot now keeps where the camera faced and how far it tipped, and "Recreate" on a visitor's shot steers the next person to the same aim.
